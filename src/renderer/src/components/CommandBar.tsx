@@ -1,0 +1,308 @@
+import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  LayoutGrid,
+  PanelRight,
+  Pencil,
+  RefreshCw,
+  Rows3,
+  Search,
+  X
+} from 'lucide-react'
+import type { ViewMode } from '../../../shared/types'
+import { buildBreadcrumbs, samePath } from '../lib/format'
+
+interface CommandBarProps {
+  path: string
+  canGoBack: boolean
+  canGoForward: boolean
+  canGoUp: boolean
+  loading: boolean
+  query: string
+  view: ViewMode
+  detailsOpen: boolean
+  searchRef: RefObject<HTMLInputElement | null>
+  addressFocusToken: number
+  onBack: () => void
+  onForward: () => void
+  onUp: () => void
+  onNavigate: (path: string) => void
+  onRefresh: () => void
+  onQueryChange: (query: string) => void
+  onViewChange: (view: ViewMode) => void
+  onToggleDetails: () => void
+}
+
+export function CommandBar({
+  path,
+  canGoBack,
+  canGoForward,
+  canGoUp,
+  loading,
+  query,
+  view,
+  detailsOpen,
+  searchRef,
+  addressFocusToken,
+  onBack,
+  onForward,
+  onUp,
+  onNavigate,
+  onRefresh,
+  onQueryChange,
+  onViewChange,
+  onToggleDetails
+}: CommandBarProps) {
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(path)
+  const addressRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setValue(path)
+  }, [path])
+
+  useEffect(() => {
+    if (addressFocusToken === 0) return
+    setEditing(true)
+    const timer = window.setTimeout(() => {
+      addressRef.current?.focus()
+      addressRef.current?.select()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [addressFocusToken])
+
+  useEffect(() => {
+    if (!editing) return
+    const input = addressRef.current
+    if (!input) return
+    input.focus()
+    input.select()
+  }, [editing])
+
+  const crumbs = buildBreadcrumbs(path)
+  const MAX_VISIBLE = 7
+  const visibleCrumbs =
+    crumbs.length <= MAX_VISIBLE
+      ? crumbs
+      : [crumbs[0], ...crumbs.slice(crumbs.length - (MAX_VISIBLE - 1))]
+
+  const submit = async (): Promise<void> => {
+    const input = value.trim()
+    if (!input) {
+      setEditing(false)
+      return
+    }
+    try {
+      const resolved = await window.trove.resolvePath(input)
+      setEditing(false)
+      onNavigate(resolved)
+    } catch {
+      setEditing(false)
+    }
+  }
+
+  return (
+    <div className="commandbar">
+      <div className="nav-group">
+        <button
+          className="nav-button"
+          onClick={onBack}
+          disabled={!canGoBack}
+          data-tip="后退  Alt+←"
+          aria-label="后退"
+        >
+          <ArrowLeft size={16} strokeWidth={1.7} />
+        </button>
+        <button
+          className="nav-button"
+          onClick={onForward}
+          disabled={!canGoForward}
+          data-tip="前进  Alt+→"
+          aria-label="前进"
+        >
+          <ArrowRight size={16} strokeWidth={1.7} />
+        </button>
+        <button
+          className="nav-button"
+          onClick={onUp}
+          disabled={!canGoUp}
+          data-tip="上一级  Backspace"
+          aria-label="上一级"
+        >
+          <ArrowUp size={16} strokeWidth={1.7} />
+        </button>
+      </div>
+
+      <div className="crumb-divider" aria-hidden="true" />
+
+      {editing ? (
+        <div className="address-editing">
+          <input
+            ref={addressRef}
+            className="address-input"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void submit()
+              } else if (event.key === 'Escape') {
+                setEditing(false)
+                setValue(path)
+              }
+            }}
+            onBlur={() => {
+              window.setTimeout(() => {
+                if (!addressRef.current) return
+                if (document.activeElement !== addressRef.current) setEditing(false)
+              }, 100)
+            }}
+            spellCheck={false}
+            aria-label="路径"
+          />
+        </div>
+      ) : (
+        <div
+          className="crumbs"
+          onDoubleClick={(event) => {
+            if (event.target === event.currentTarget) setEditing(true)
+          }}
+          title="双击或按 Ctrl+L 编辑路径"
+        >
+          {crumbs.length > MAX_VISIBLE ? (
+            <>
+              <button
+                className="crumb"
+                onClick={() => onNavigate(crumbs[0].path)}
+                title={crumbs[0].path}
+              >
+                {crumbs[0].label}
+              </button>
+              <span className="crumb-sep" aria-hidden="true">
+                ›
+              </span>
+              <span
+                className="crumb-ellipsis"
+                title={`还有 ${crumbs.length - MAX_VISIBLE} 级`}
+              >
+                …
+              </span>
+              <span className="crumb-sep" aria-hidden="true">
+                ›
+              </span>
+            </>
+          ) : null}
+          {visibleCrumbs
+            .slice(crumbs.length > MAX_VISIBLE ? 1 : 0)
+            .map((crumb, index, list) => {
+              const isLast = index === list.length - 1
+              return (
+                <span className="crumb-part" key={`${crumb.path}-${index}`}>
+                  <button
+                    className={`crumb ${isLast ? 'current' : ''}`}
+                    onClick={() => {
+                      if (!samePath(crumb.path, path)) onNavigate(crumb.path)
+                    }}
+                    title={crumb.path}
+                  >
+                    {crumb.label}
+                  </button>
+                  {!isLast ? (
+                    <span className="crumb-sep" aria-hidden="true">
+                      ›
+                    </span>
+                  ) : null}
+                </span>
+              )
+            })}
+          <button
+            className="crumb-edit"
+            onClick={() => setEditing(true)}
+            aria-label="编辑路径"
+            data-tip="编辑路径  Ctrl+L"
+          >
+            <Pencil size={12} strokeWidth={1.7} />
+          </button>
+        </div>
+      )}
+
+      <div className="command-spacer" />
+
+      <label className={`search-box ${query ? 'has-query' : ''}`}>
+        <Search size={14} strokeWidth={1.7} className="search-icon" />
+        <input
+          ref={searchRef}
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+          placeholder="搜索此文件夹"
+          spellCheck={false}
+          aria-label="搜索此文件夹"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              onQueryChange('')
+              event.currentTarget.blur()
+            }
+          }}
+        />
+        {query ? (
+          <button
+            className="search-clear"
+            onClick={() => {
+              onQueryChange('')
+              searchRef.current?.focus()
+            }}
+            aria-label="清除搜索"
+            tabIndex={-1}
+          >
+            <X size={12} strokeWidth={2} />
+          </button>
+        ) : (
+          <kbd className="search-kbd">Ctrl F</kbd>
+        )}
+      </label>
+
+      <div className="view-switch" role="group" aria-label="视图">
+        <button
+          className={`view-button ${view === 'details' ? 'active' : ''}`}
+          onClick={() => onViewChange('details')}
+          data-tip="详细信息"
+          aria-label="详细信息视图"
+          aria-pressed={view === 'details'}
+        >
+          <Rows3 size={15} strokeWidth={1.7} />
+        </button>
+        <button
+          className={`view-button ${view === 'grid' ? 'active' : ''}`}
+          onClick={() => onViewChange('grid')}
+          data-tip="大图标"
+          aria-label="大图标视图"
+          aria-pressed={view === 'grid'}
+        >
+          <LayoutGrid size={15} strokeWidth={1.7} />
+        </button>
+      </div>
+
+      <button
+        className={`nav-button ${detailsOpen ? 'active-soft' : ''}`}
+        onClick={onToggleDetails}
+        data-tip="详细信息面板"
+        aria-label="切换详细信息面板"
+        aria-pressed={detailsOpen}
+      >
+        <PanelRight size={16} strokeWidth={1.7} />
+      </button>
+
+      <button
+        className={`nav-button refresh-button ${loading ? 'spinning' : ''}`}
+        onClick={onRefresh}
+        data-tip="刷新  F5"
+        aria-label="刷新"
+      >
+        <RefreshCw size={15} strokeWidth={1.7} />
+      </button>
+    </div>
+  )
+}

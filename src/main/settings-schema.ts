@@ -1,0 +1,58 @@
+import type { AppSettings, SortDirection, SortKey } from '../shared/types'
+
+const defaultSettings: AppSettings = {
+  theme: 'system',
+  view: 'details',
+  detailsPane: true,
+  sort: { key: 'name', direction: 'asc' },
+  pinnedFolders: [],
+  lastPath: null,
+  windowBounds: null
+}
+
+const isSortKey = (value: unknown): value is SortKey =>
+  value === 'name' || value === 'mtime' || value === 'type' || value === 'size'
+
+const isSortDirection = (value: unknown): value is SortDirection =>
+  value === 'asc' || value === 'desc'
+
+export function normalizeSettings(value: unknown): AppSettings {
+  if (!value || typeof value !== 'object') return { ...defaultSettings }
+  const input = value as Partial<AppSettings>
+  const sort = input.sort as Partial<AppSettings['sort']> | undefined
+  const bounds = input.windowBounds
+
+  return {
+    theme:
+      input.theme === 'light' || input.theme === 'dark' || input.theme === 'system'
+        ? input.theme
+        : defaultSettings.theme,
+    view: input.view === 'grid' ? 'grid' : 'details',
+    detailsPane: typeof input.detailsPane === 'boolean' ? input.detailsPane : true,
+    sort: {
+      key: sort && isSortKey(sort.key) ? sort.key : 'name',
+      direction:
+        sort && isSortDirection(sort.direction) ? sort.direction : 'asc'
+    },
+    pinnedFolders: Array.isArray(input.pinnedFolders)
+      ? Array.from(
+          new Set(
+            input.pinnedFolders.filter(
+              (item): item is string => typeof item === 'string' && item.length > 0
+            )
+          )
+        ).slice(0, 30)
+      : [],
+    lastPath: typeof input.lastPath === 'string' ? input.lastPath : null,
+    windowBounds:
+      bounds &&
+      Number.isFinite(bounds.width) &&
+      Number.isFinite(bounds.height) &&
+      bounds.width >= 900 &&
+      bounds.height >= 560
+        ? { width: Math.round(bounds.width), height: Math.round(bounds.height) }
+        : null
+  }
+}
+
+export { defaultSettings }

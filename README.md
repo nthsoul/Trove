@@ -1,0 +1,120 @@
+# Trove
+
+一个为 Windows 桌面设计的本地文件浏览器。界面安静、紧凑，把“文件有多大、什么时候改过、放在哪里”放在第一眼能看到的位置。
+
+![Trove 详细信息视图](docs/screenshots/details.png)
+
+## 功能
+
+- **多窗口**：`Ctrl+N` 或标题栏按钮新建窗口，窗口之间独立导航；从右键菜单可以在新窗口中打开文件夹。
+- **窗口置顶（Pin）**：标题栏图钉按钮或 `Ctrl+Shift+P`，置顶状态在标题栏以黄铜色标记。
+- **文件与文件夹大小**：文件夹大小自动递归统计，边扫描边显示进度；完成后显示精确值、文件/文件夹数量。文件总大小、选中项大小和当前文件夹已统计大小显示在状态栏。
+- **两种视图**：高密度详细信息列表，以及带系统原生图标和图片/视频缩略图的大图标视图。
+- **详细信息面板**：所选项目的类型、大小、包含数量、修改/创建时间、完整路径和快捷操作；未选择时显示当前文件夹概览。
+- **搜索、排序与多选**：当前文件夹内即时搜索；按名称、修改日期、类型、大小排序；`Ctrl`/`Shift` 多选。
+- **固定文件夹**：右键文件夹或使用详细信息面板，把它固定到左侧边栏。
+- **常用文件操作**：新建文件夹、重命名、移至回收站；回收站不可用时，在明确警告后提供永久删除。
+- **浅色 / 深色 / 跟随系统**，主题与窗口按钮颜色同步。
+- **键盘友好**：方向键、`Enter`、`F2`、`Delete`、`F5`、`Alt+←/→`、`Ctrl+L`、`Ctrl+F` 等。
+- **本地优先**：不联网、不上传路径或文件名；设置保存在 `%APPDATA%\Trove\settings.json`。
+
+![大图标与缩略图](docs/screenshots/photos.png)
+
+## 运行发布包
+
+已生成 **`dist/Trove-1.0.0-win64.zip`**（Windows x64，无需安装）。
+
+1. 将 zip 解压到任意普通文件夹（桌面、下载目录等）。
+2. 双击解压后的 `Trove.exe`。
+3. 程序未做代码签名，Windows 可能显示 SmartScreen 提示；选择“仍要运行”即可。
+
+> 请先解压再运行，不要在压缩包预览窗口中直接启动。
+
+## 从源码运行
+
+要求：Windows 10/11 x64、Node.js 20+、npm。
+
+```powershell
+npm install
+npm run dev
+```
+
+常用命令：
+
+```powershell
+npm run typecheck   # 主进程 + 渲染进程类型检查
+npm run build       # 构建 out/
+npm run dist        # 构建并生成 dist/win-unpacked/
+npm run e2e         # Playwright 端到端验证（需要先运行 scripts/make-demo.py）
+npm run shots       # 重新生成 UI 截图（需要 demo 目录）
+```
+
+打包使用固定版本 Electron `38.4.0`，并直接复用 `node_modules/electron/dist`，避免打包时再次下载运行时。Electron 安装缓存和 npm 缓存都放在项目内的 `.cache/`（见 `.npmrc`）。
+
+## 快捷键
+
+| 操作 | 快捷键 |
+| --- | --- |
+| 新建窗口 | `Ctrl+N` |
+| 关闭窗口 | `Ctrl+W` |
+| 编辑路径 | `Ctrl+L` |
+| 搜索当前文件夹 | `Ctrl+F` |
+| 刷新 | `F5` |
+| 后退 / 前进 | `Alt+←` / `Alt+→` |
+| 上一级 | `Backspace` |
+| 新建文件夹 | `Ctrl+Shift+N` |
+| 重命名 | `F2` |
+| 移至回收站 | `Delete` |
+| 窗口置顶 | `Ctrl+Shift+P` |
+| 全选 | `Ctrl+A` |
+| 复制选中路径 | `Ctrl+Shift+C` |
+
+## 设计与视觉
+
+界面设计参考从 GitHub 拉取的 **Anthropic `frontend-design` skill**：
+
+- 仓库：<https://github.com/anthropics/skills>
+- skill：`skills/frontend-design/SKILL.md`
+- 本项目通过 sparse checkout 拉取到 `.skills/anthropics-skills/`
+
+设计方向和取舍记录在 [docs/design-notes.md](docs/design-notes.md)。核心 token：
+
+- **纸面 / 墨色**：`#F7F6F2` / `#1D1E1A`；深色 `#191B17` / `#EEEDE5`
+- **苔绿主色**：`#3F5D46`（深色 `#9FBBA0`）
+- **黄铜强调**：`#A97727`（只用于固定、窗口置顶和文件夹）
+- **字体**：Segoe UI Variable 负责界面，Bahnschrift 负责大小/日期等数据
+- **单一记忆点**：详细信息面板里放大的尺寸读数，而不是每组卡片都加装饰
+
+![深色主题](docs/screenshots/dark.png)
+
+## 目录结构
+
+```
+src/
+  main/          Electron 主进程：窗口、IPC、文件系统、文件夹大小统计、设置
+  preload/       contextBridge 暴露给渲染进程的 API
+  renderer/      React 界面
+    src/components/
+    src/hooks/
+    src/lib/
+  shared/        主进程与渲染进程共享类型
+build/           应用图标
+docs/            设计与截图
+scripts/         图标生成、demo 数据、截图和 e2e 脚本
+dist/            打包产物
+```
+
+技术栈：Electron 38、React 19、TypeScript 5.9、Vite 8、electron-vite、lucide-react。渲染进程开启 `contextIsolation`，不启用 Node 集成，并使用 CSP 限制资源来源。
+
+## 实现说明与边界
+
+- 文件夹大小由主进程异步扫描，最多同时统计 2 个文件夹；结果缓存 5 分钟，`F5` 可强制刷新。权限不足的项目会标记为部分统计或不显示数值。
+- 为避免目录环路，统计时不跟随符号链接 / junction。
+- 大文件夹（如 `AppData`、`node_modules`）首次统计可能需要数秒；界面会持续显示进度，不会阻塞导航。
+- 回收站操作使用 Electron `shell.trashItem`。如果当前系统无法访问回收站，删除对话框会明确提示并提供“永久删除”，不会静默永久删除。
+- 文件图标来自 Windows 系统图标；图片/视频在网格视图和详细信息面板中使用系统缩略图。
+- 当前版本未实现复制/粘贴、拖拽移动和标签页；多窗口用于并行浏览。
+
+## License
+
+MIT，见 [LICENSE](LICENSE)。界面设计参考的 skill 遵循其仓库内许可证。

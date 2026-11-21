@@ -1,0 +1,990 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { MouseEvent as ReactMouseEvent } from 'react'
+import {
+  Copy,
+  ExternalLink,
+  FolderOpen,
+  FolderPlus,
+  Info,
+  PanelRight,
+  Pencil,
+  Pin,
+  PinOff,
+  RefreshCw,
+  SquarePlus,
+  Trash2
+} from 'lucide-react'
+import type {
+  AppSettings,
+  DirListing,
+  DriveInfo,
+  FsEntry,
+  FolderSizeInfo,
+  QuickAccessItem,
+  WindowStateInfo
+} from '../../shared/types'
+import { CommandBar } from './components/CommandBar'
+import { ContextMenu, type MenuEntry } from './components/ContextMenu'
+import { DetailsPane } from './components/DetailsPane'
+import { Explorer } from './components/Explorer'
+import { DeleteDialog, NewFolderDialog, RenameDialog } from './components/FileDialogs'
+import { SettingsPanel } from './components/SettingsPanel'
+import { Sidebar } from './components/Sidebar'
+import { StatusBar } from './components/StatusBar'
+import { TitleBar } from './components/TitleBar'
+import { Toast, type ToastMessage } from './components/Toast'
+import {
+  cleanError,
+  dirnamePath,
+  knownTotal,
+  nextSort,
+  samePath,
+  selectedTotals,
+  sortEntries
+} from './lib/format'
+
+const DEFAULT_SETTINGS: AppSettings = {
+  theme: 'system',
+  view: 'details',
+  detailsPane: true,
+  sort: { key: 'name', direction: 'asc' },
+  pinnedFolders: [],
+  lastPath: null,
+  windowBounds: null
+}
+
+type DialogState =
+  | { kind: 'rename'; entry: FsEntry }
+  | { kind: 'mkdir' }
+  | { kind: 'delete'; entries: FsEntry[] }
+
+type HistoryMode = 'init' | 'push' | 'replace' | 'none'
+
+interface LoadOptions {
+  historyMode?: HistoryMode
+  historyIndex?: number
+  selectPaths?: string[]
+  keepQuery?: boolean
+}
+
+interface ContextState {
+  x: number
+  y: number
+  entry: FsEntry | null
+}
+
+const LIGHT_BG = '#f7f6f2'
+const DARK_BG = '#191b17'
+
+export default function App() {
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
+  const [quickAccess, setQuickAccess] = useState<QuickAccessItem[]>([])
+  const [drives, setDrives] = useState<DriveInfo[]>([])
+  const [version, setVersion] = useState('1.0.0')
+  const [listing, setListing] = useState<DirListing | null>(null)
+  const [pendingPath, setPendingPath] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [errorPath, setErrorPath] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [history, setHistory] = useState<string[]>([])
+  const [historyIndex, setHistoryIndex] = useState(-1)
+  const [selection, setSelection] = useState<Set<string>>(() => new Set())
+  const [anchorPath, setAnchorPath] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [sizes, setSizes] = useState<Record<string, FolderSizeInfo>>({})
+  const [windowState, setWindowState] = useState<WindowStateInfo>({
+    isPinned: false,
+    isMaximized: false,
+    isFullScreen: false
+  })
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia('(prefers-color-scheme: dark)').matches
+  )
+  const [contextMenu, setContextMenu] = useState<ContextState | null>(null)
+  const [dialog, setDialog] = useState<DialogState | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+  const [addressToken, setAddressToken] = useState(0)
+
+  const sequenceRef = useRef(0)
+  const historyRef = useRef<string[]>([])
+  const historyIndexRef = useRef(-1)
+  const requestedSizes = useRef<Set<string>>(new Set())
+  const searchRef = useRef<HTMLInputElement>(null)
+  const toastCounter = useRef(0)
+
+  const showToast = useCallback((message: string, tone: 'default' | 'error' = 'default') => {
+    toastCounter.current += 1
+    setToast({ id: toastCounter.current, message, tone })
+  }, [])
+
+  const dismissToast = useCallback(() => setToast(null), [])
+
+  const loadPath = useCallback(
+    async (target: string, options: LoadOptions = {}): Promise<void> => {
+      if (!target) return
+      const sequence = ++sequenceRef.current
+      setPendingPath(target)
+      setLoading(true)
+      setError(null)
+      setErrorPath(null)
+      try {
+        const result = await window.trove.listDirectory(target)
+        if (sequence !== sequenceRef.current) return
+        setListing(result)
+        setPendingPath(null)
+        if (!options.keepQuery) setQuery('')
+
+        let selected = new Set<string>()
+        if (options.selectPaths && options.selectPaths.length > 0) {
+          const wanted = new Set(options.selectPaths.map((path) => path.toLowerCase()))
+          selected = new Set(
+            result.entries
+              .filter((entry) => wanted.has(entry.path.toLowerCase()))
+              .map((entry) => entry.path)
+          )
+          const first = [...selected][0] ?? null
+          setAnchorPath(first)
+        } else {
+          setAnchorPath(null)
+        }
+        setSelection(selected)
+
+        const mode = options.historyMode ?? 'push'
+        let nextHistory = historyRef.current
+        let nextIndex = historyIndexRef.current
+        if (mode === 'init') {
+          nextHistory = [result.path]
+          nextIndex = 0
+        } else if (mode === 'push') {
+          const trimmed = nextHistory.slice(0, nextIndex + 1)
+          if (trimmed[trimmed.length - 1] !== result.path) trimmed.push(result.path)
+          nextHistory = trimmed
+          nextIndex = trimmed.length - 1
+        } else if (mode === 'replace') {
+          const copy = [...nextHistory]
+          if (nextIndex < 0) {
+            copy.push(result.path)
+            nextIndex = copy.length - 1
+          } else {
+            copy[nextIndex] = result.path
+          }
+          nextHistory = copy
+        } else if (typeof options.historyIndex === 'number') {
+          nextIndex = options.historyIndex
+        }
+
+        historyRef.current = nextHistory
+        historyIndexRef.current = nextIndex
+        setHistory([...nextHistory])
+        setHistoryIndex(nextIndex)
+
+        const title = `Trove — ${result.name || result.path}`
+        document.title = title
+        void window.trove.setWindowTitle(title)
+        void window.trove.updateSettings({ lastPath: result.path })
+      } catch (loadError) {
+        if (sequence !== sequenceRef.current) return
+        setListing(null)
+        setSelection(new Set())
+        setAnchorPath(null)
+        setError(cleanError(loadError))
+        setErrorPath(target)
+        setPendingPath(null)
+      } finally {
+        if (sequence === sequenceRef.current) setLoading(false)
+      }
+    },
+    []
+  )
+
+  useEffect(() => {
+    let alive = true
+    void window.trove
+      .bootstrap()
+      .then((boot) => {
+        if (!alive) return
+        setSettings(boot.settings)
+        setQuickAccess(boot.quickAccess)
+        setDrives(boot.drives)
+        setVersion(boot.version)
+        setWindowState(boot.window)
+        void loadPath(boot.startPath, { historyMode: 'init' })
+      })
+      .catch((bootError) => {
+        if (!alive) return
+        setError(cleanError(bootError))
+        setErrorPath('')
+        setLoading(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [loadPath])
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (): void => setSystemDark(media.matches)
+    media.addEventListener('change', onChange)
+    const offSystem = window.trove.onSystemTheme(setSystemDark)
+    return () => {
+      media.removeEventListener('change', onChange)
+      offSystem()
+    }
+  }, [])
+
+  useEffect(() => window.trove.onWindowState(setWindowState), [])
+
+  useEffect(() => {
+    return window.trove.onSettingsChanged((next) => setSettings(next))
+  }, [])
+
+  useEffect(() => {
+    return window.trove.onDrivesChanged((next) => setDrives(next))
+  }, [])
+
+  useEffect(() => {
+    return window.trove.onFolderSize((info) => {
+      setSizes((previous) => {
+        if (previous[info.path]?.status === 'done' && info.status === 'pending') return previous
+        return { ...previous, [info.path]: info }
+      })
+    })
+  }, [])
+
+  const effectiveDark =
+    settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = effectiveDark ? 'dark' : 'light'
+    document.documentElement.style.colorScheme = effectiveDark ? 'dark' : 'light'
+    void window.trove.setThemeColors({
+      isDark: effectiveDark,
+      backgroundColor: effectiveDark ? DARK_BG : LIGHT_BG,
+      symbolColor: effectiveDark ? '#edece4' : '#1d1e1a'
+    })
+  }, [effectiveDark])
+
+  const displayPath = pendingPath ?? listing?.path ?? errorPath ?? ''
+  const currentPath = displayPath
+
+  const displayEntries = useMemo(() => {
+    const source = listing?.entries ?? []
+    const needle = query.trim().toLowerCase()
+    const filtered = needle
+      ? source.filter((entry) => entry.name.toLowerCase().includes(needle))
+      : source
+    return sortEntries(filtered, settings.sort, sizes)
+  }, [listing, query, settings.sort, sizes])
+
+  const selectedEntries = useMemo(
+    () => displayEntries.filter((entry) => selection.has(entry.path)),
+    [displayEntries, selection]
+  )
+
+  const selectedSummary = useMemo(
+    () => selectedTotals(displayEntries, selection, sizes),
+    [displayEntries, selection, sizes]
+  )
+
+  const known = useMemo(() => knownTotal(displayEntries, sizes), [displayEntries, sizes])
+  const pendingFolders = useMemo(
+    () =>
+      displayEntries.filter(
+        (entry) => entry.isDirectory && sizes[entry.path]?.status === 'pending'
+      ).length,
+    [displayEntries, sizes]
+  )
+
+  const homePath =
+    quickAccess.find((item) => item.id === 'home')?.path ??
+    quickAccess[0]?.path ??
+    drives[0]?.path ??
+    ''
+
+  const navigate = useCallback(
+    (target: string): void => {
+      if (!target) return
+      void loadPath(target, { historyMode: 'push' })
+    },
+    [loadPath]
+  )
+
+  const goHistory = useCallback(
+    (nextIndex: number): void => {
+      const target = historyRef.current[nextIndex]
+      if (!target) return
+      void loadPath(target, { historyMode: 'none', historyIndex: nextIndex })
+    },
+    [loadPath]
+  )
+
+  const goUp = useCallback((): void => {
+    const parent = listing?.parent ?? dirnamePath(displayPath)
+    if (parent) navigate(parent)
+    else showToast('已经在最顶层了。')
+  }, [displayPath, listing?.parent, navigate, showToast])
+
+  const goHome = useCallback((): void => {
+    if (homePath) navigate(homePath)
+  }, [homePath, navigate])
+
+  const requestSize = useCallback((path: string): void => {
+    if (!path || requestedSizes.current.has(path)) return
+    requestedSizes.current.add(path)
+    setSizes((previous) =>
+      previous[path]
+        ? previous
+        : {
+            ...previous,
+            [path]: { path, status: 'pending', bytes: 0, files: 0, folders: 0 }
+          }
+    )
+    void window.trove
+      .requestFolderSize(path)
+      .then((result) => {
+        if (result.info) {
+          const info = result.info
+          setSizes((previous) => ({ ...previous, [info.path]: info }))
+        }
+      })
+      .catch(() => {
+        setSizes((previous) => ({
+          ...previous,
+          [path]: {
+            path,
+            status: 'error',
+            bytes: 0,
+            files: 0,
+            folders: 0,
+            error: '无法读取'
+          }
+        }))
+      })
+  }, [])
+
+  const updateSettings = useCallback(
+    (patch: Partial<AppSettings>): void => {
+      setSettings((previous) => ({
+        ...previous,
+        ...patch,
+        sort: patch.sort ?? previous.sort,
+        pinnedFolders: patch.pinnedFolders ?? previous.pinnedFolders
+      }))
+      void window.trove.updateSettings(patch).then(setSettings).catch((updateError) => {
+        showToast(cleanError(updateError), 'error')
+      })
+    },
+    [showToast]
+  )
+
+  const refresh = useCallback(
+    async (clearSizes = true): Promise<void> => {
+      const target = listing?.path ?? displayPath
+      if (!target) return
+      if (clearSizes) {
+        await window.trove.clearFolderSizeCache()
+        requestedSizes.current.clear()
+        setSizes({})
+      }
+      const keepSelection = [...selection]
+      await loadPath(target, {
+        historyMode: 'none',
+        selectPaths: keepSelection,
+        keepQuery: true
+      })
+    },
+    [displayPath, listing?.path, loadPath, selection]
+  )
+
+  const handleSelect = useCallback(
+    (entry: FsEntry, index: number, options: { toggle: boolean; range: boolean }): void => {
+      if (options.range && anchorPath) {
+        const anchorIndex = displayEntries.findIndex((item) => item.path === anchorPath)
+        if (anchorIndex >= 0) {
+          const start = Math.min(anchorIndex, index)
+          const end = Math.max(anchorIndex, index)
+          setSelection((previous) => {
+            const next = options.toggle ? new Set(previous) : new Set<string>()
+            for (let cursor = start; cursor <= end; cursor += 1) {
+              next.add(displayEntries[cursor].path)
+            }
+            return next
+          })
+          return
+        }
+      }
+
+      if (options.toggle) {
+        setSelection((previous) => {
+          const next = new Set(previous)
+          if (next.has(entry.path)) next.delete(entry.path)
+          else next.add(entry.path)
+          return next
+        })
+      } else {
+        setSelection(new Set([entry.path]))
+      }
+      setAnchorPath(entry.path)
+    },
+    [anchorPath, displayEntries]
+  )
+
+  const handleKeyboardSelect = useCallback(
+    (index: number, extend: boolean): void => {
+      const entry = displayEntries[index]
+      if (!entry) return
+      handleSelect(entry, index, { toggle: false, range: extend })
+    },
+    [displayEntries, handleSelect]
+  )
+
+  const selectAll = useCallback((): void => {
+    setSelection(new Set(displayEntries.map((entry) => entry.path)))
+    setAnchorPath(displayEntries[0]?.path ?? null)
+  }, [displayEntries])
+
+  const clearSelection = useCallback((): void => {
+    setSelection(new Set())
+    setAnchorPath(null)
+  }, [])
+
+  const openEntry = useCallback(
+    async (entry: FsEntry): Promise<void> => {
+      if (entry.isDirectory) {
+        navigate(entry.path)
+        return
+      }
+      const result = await window.trove.openPath(entry.path)
+      if (!result.ok) showToast(result.error ?? '无法打开这个文件。', 'error')
+    },
+    [navigate, showToast]
+  )
+
+  const openTargets = useCallback(
+    (targets: FsEntry[]): void => {
+      if (targets.length === 0) return
+      if (targets.length === 1) {
+        void openEntry(targets[0])
+        return
+      }
+      const folder = targets.find((entry) => entry.isDirectory)
+      if (folder) {
+        navigate(folder.path)
+        return
+      }
+      for (const entry of targets.slice(0, 10)) void window.trove.openPath(entry.path)
+    },
+    [navigate, openEntry]
+  )
+
+  const copyPath = useCallback(
+    (path: string): void => {
+      void window.trove.copyText(path)
+      showToast('已复制路径')
+    },
+    [showToast]
+  )
+
+  const togglePinned = useCallback(
+    (path: string): void => {
+      const exists = settings.pinnedFolders.some((item) => samePath(item, path))
+      const next = exists
+        ? settings.pinnedFolders.filter((item) => !samePath(item, path))
+        : [...settings.pinnedFolders, path]
+      setSettings((previous) => ({ ...previous, pinnedFolders: next }))
+      void window.trove.updateSettings({ pinnedFolders: next })
+      showToast(exists ? '已取消固定' : '已固定到边栏')
+    },
+    [settings.pinnedFolders, showToast]
+  )
+
+  const toggleWindowPin = useCallback((): void => {
+    void window.trove.setPinned(!windowState.isPinned).then(setWindowState)
+  }, [windowState.isPinned])
+
+  const newWindow = useCallback((): void => {
+    void window.trove.newWindow(currentPath || undefined)
+  }, [currentPath])
+
+  const openRenameDialog = useCallback((): void => {
+    if (selectedEntries.length !== 1) return
+    setDialog({ kind: 'rename', entry: selectedEntries[0] })
+  }, [selectedEntries])
+
+  const openDeleteDialog = useCallback((): void => {
+    if (selectedEntries.length === 0) return
+    setDialog({ kind: 'delete', entries: selectedEntries })
+  }, [selectedEntries])
+
+  const submitRename = useCallback(
+    async (name: string): Promise<string | null> => {
+      if (!dialog || dialog.kind !== 'rename') return null
+      const result = await window.trove.renameEntry({
+        path: dialog.entry.path,
+        newName: name
+      })
+      if (!result.ok) return result.error ?? '无法重命名。'
+      setDialog(null)
+      const newPath = result.path ?? dialog.entry.path
+      await loadPath(listing?.path ?? displayPath, {
+        historyMode: 'none',
+        selectPaths: [newPath]
+      })
+      showToast('已重命名')
+      return null
+    },
+    [dialog, displayPath, listing?.path, loadPath, showToast]
+  )
+
+  const submitNewFolder = useCallback(
+    async (name: string): Promise<string | null> => {
+      const parent = listing?.path ?? displayPath
+      if (!parent) return '当前位置不可用。'
+      const result = await window.trove.makeFolder({ parent, name })
+      if (!result.ok) return result.error ?? '无法创建文件夹。'
+      setDialog(null)
+      await loadPath(parent, {
+        historyMode: 'none',
+        selectPaths: result.path ? [result.path] : []
+      })
+      showToast('已创建文件夹')
+      return null
+    },
+    [displayPath, listing?.path, loadPath, showToast]
+  )
+
+  const submitDelete = useCallback(async (): Promise<string | null> => {
+    if (!dialog || dialog.kind !== 'delete') return null
+    const result = await window.trove.trashPaths(dialog.entries.map((entry) => entry.path))
+    if (!result.ok) return result.error ?? '无法删除。'
+    setDialog(null)
+    await loadPath(listing?.path ?? displayPath, {
+      historyMode: 'none',
+      selectPaths: []
+    })
+    showToast('已移至回收站')
+    return null
+  }, [dialog, displayPath, listing?.path, loadPath, showToast])
+
+  const submitForceDelete = useCallback(async (): Promise<string | null> => {
+    if (!dialog || dialog.kind !== 'delete') return null
+    const result = await window.trove.deletePaths(dialog.entries.map((entry) => entry.path))
+    if (!result.ok) return result.error ?? '无法删除。'
+    setDialog(null)
+    await loadPath(listing?.path ?? displayPath, {
+      historyMode: 'none',
+      selectPaths: []
+    })
+    showToast('已永久删除')
+    return null
+  }, [dialog, displayPath, listing?.path, loadPath, showToast])
+
+  const handleContextMenu = useCallback(
+    (event: ReactMouseEvent, entry: FsEntry | null): void => {
+      event.preventDefault()
+      if (entry) {
+        if (!selection.has(entry.path)) {
+          setSelection(new Set([entry.path]))
+          setAnchorPath(entry.path)
+        }
+        setContextMenu({ x: event.clientX, y: event.clientY, entry })
+      } else {
+        setSelection(new Set())
+        setAnchorPath(null)
+        setContextMenu({ x: event.clientX, y: event.clientY, entry: null })
+      }
+    },
+    [selection]
+  )
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented) return
+      const target = event.target
+      const typing =
+        target instanceof HTMLElement &&
+        (target.matches('input, textarea, select') || target.isContentEditable)
+      const mod = event.ctrlKey || event.metaKey
+
+      if (dialog || settingsOpen || contextMenu) return
+
+      if (mod && event.shiftKey && event.key.toLowerCase() === 'n') {
+        event.preventDefault()
+        setDialog({ kind: 'mkdir' })
+        return
+      }
+      if (mod && event.shiftKey && event.key.toLowerCase() === 'p') {
+        event.preventDefault()
+        toggleWindowPin()
+        return
+      }
+      if (mod && !event.shiftKey && event.key.toLowerCase() === 'n') {
+        event.preventDefault()
+        newWindow()
+        return
+      }
+      if (mod && event.key.toLowerCase() === 'w') {
+        event.preventDefault()
+        void window.trove.closeWindow()
+        return
+      }
+      if (mod && event.key.toLowerCase() === 'l') {
+        event.preventDefault()
+        setAddressToken((value) => value + 1)
+        return
+      }
+      if (mod && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        searchRef.current?.focus()
+        searchRef.current?.select()
+        return
+      }
+      if (!typing && mod && !event.shiftKey && event.key.toLowerCase() === 'a') {
+        event.preventDefault()
+        selectAll()
+        return
+      }
+      if (!typing && mod && event.shiftKey && event.key.toLowerCase() === 'c') {
+        event.preventDefault()
+        copyPath(selectedEntries.map((entry) => entry.path).join('\r\n'))
+        return
+      }
+      if (event.altKey && event.key === 'ArrowLeft') {
+        event.preventDefault()
+        if (historyIndex > 0) goHistory(historyIndex - 1)
+        return
+      }
+      if (event.altKey && event.key === 'ArrowRight') {
+        event.preventDefault()
+        if (historyIndex < history.length - 1) goHistory(historyIndex + 1)
+        return
+      }
+      if (event.key === 'F5') {
+        event.preventDefault()
+        void refresh(true)
+        return
+      }
+      if (typing) return
+      if (event.key === 'Escape') {
+        clearSelection()
+      } else if (event.key === 'F2') {
+        openRenameDialog()
+      } else if (event.key === 'Delete') {
+        openDeleteDialog()
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [
+    clearSelection,
+    contextMenu,
+    copyPath,
+    dialog,
+    goHistory,
+    history.length,
+    historyIndex,
+    newWindow,
+    openDeleteDialog,
+    openRenameDialog,
+    refresh,
+    selectAll,
+    selectedEntries,
+    settingsOpen,
+    toggleWindowPin
+  ])
+
+  const menuTargets = contextMenu?.entry
+    ? selection.has(contextMenu.entry.path)
+      ? selectedEntries
+      : [contextMenu.entry]
+    : []
+  const menuSingle = menuTargets.length === 1 ? menuTargets[0] : null
+  const menuEntry = menuSingle ?? menuTargets[0] ?? null
+  const menuPinned =
+    menuSingle?.isDirectory &&
+    settings.pinnedFolders.some((item) => samePath(item, menuSingle.path))
+
+  const contextItems: MenuEntry[] = []
+  if (contextMenu?.entry && menuTargets.length > 0) {
+    contextItems.push({
+      id: 'open',
+      label: '打开',
+      icon: FolderOpen,
+      shortcut: 'Enter',
+      onSelect: () => openTargets(menuTargets)
+    })
+    if (menuSingle?.isDirectory) {
+      contextItems.push({
+        id: 'open-window',
+        label: '在新窗口中打开',
+        icon: SquarePlus,
+        onSelect: () => void window.trove.newWindow(menuSingle.path)
+      })
+    }
+    if (menuSingle?.isDirectory) {
+      contextItems.push({
+        id: 'pin',
+        label: menuPinned ? '取消固定到边栏' : '固定到边栏',
+        icon: menuPinned ? PinOff : Pin,
+        onSelect: () => togglePinned(menuSingle.path)
+      })
+    }
+    contextItems.push(
+      { separator: true },
+      {
+        id: 'copy',
+        label: '复制路径',
+        icon: Copy,
+        shortcut: 'Ctrl ⇧ C',
+        onSelect: () =>
+          copyPath(menuTargets.map((target) => target.path).join('\r\n'))
+      },
+      {
+        id: 'reveal',
+        label: '在资源管理器中显示',
+        icon: ExternalLink,
+        disabled: !menuEntry,
+        onSelect: () => menuEntry && void window.trove.revealPath(menuEntry.path)
+      }
+    )
+    if (menuSingle) {
+      contextItems.push(
+        { separator: true },
+        {
+          id: 'rename',
+          label: '重命名',
+          icon: Pencil,
+          shortcut: 'F2',
+          onSelect: () => setDialog({ kind: 'rename', entry: menuSingle })
+        }
+      )
+    }
+    contextItems.push(
+      { separator: true },
+      {
+        id: 'delete',
+        label: '移至回收站',
+        icon: Trash2,
+        shortcut: 'Delete',
+        danger: true,
+        onSelect: () => setDialog({ kind: 'delete', entries: menuTargets })
+      }
+    )
+    if (menuSingle) {
+      contextItems.push({
+        id: 'details',
+        label: '查看详细信息',
+        icon: Info,
+        onSelect: () => {
+          updateSettings({ detailsPane: true })
+          setSelection(new Set([menuSingle.path]))
+          setAnchorPath(menuSingle.path)
+        }
+      })
+    }
+  } else {
+    contextItems.push(
+      {
+        id: 'new-folder',
+        label: '新建文件夹',
+        icon: FolderPlus,
+        shortcut: 'Ctrl ⇧ N',
+        onSelect: () => setDialog({ kind: 'mkdir' })
+      },
+      {
+        id: 'refresh',
+        label: '刷新',
+        icon: RefreshCw,
+        shortcut: 'F5',
+        onSelect: () => void refresh(true)
+      },
+      { separator: true },
+      {
+        id: 'copy-current',
+        label: '复制当前路径',
+        icon: Copy,
+        disabled: !displayPath,
+        onSelect: () => copyPath(displayPath)
+      },
+      {
+        id: 'reveal-current',
+        label: '在资源管理器中显示',
+        icon: ExternalLink,
+        disabled: !displayPath,
+        onSelect: () => displayPath && void window.trove.revealPath(displayPath)
+      },
+      { separator: true },
+      {
+        id: 'toggle-details',
+        label: settings.detailsPane ? '隐藏详细信息面板' : '显示详细信息面板',
+        icon: PanelRight,
+        onSelect: () => updateSettings({ detailsPane: !settings.detailsPane })
+      }
+    )
+  }
+
+  const pinnedSelection =
+    selectedEntries.length === 1 &&
+    settings.pinnedFolders.some((item) => samePath(item, selectedEntries[0].path))
+
+  return (
+    <div className={`app ${windowState.isPinned ? 'window-pinned' : ''}`}>
+      <TitleBar
+        isPinned={windowState.isPinned}
+        onPin={toggleWindowPin}
+        onNewWindow={newWindow}
+        onSettings={() => setSettingsOpen(true)}
+        onHome={goHome}
+      />
+
+      <div className="workspace">
+        <Sidebar
+          quickAccess={quickAccess}
+          pinnedFolders={settings.pinnedFolders}
+          drives={drives}
+          currentPath={currentPath}
+          onNavigate={navigate}
+          onUnpin={togglePinned}
+          onRefreshDrives={() => {
+            void window.trove.refreshDrives().then(setDrives)
+          }}
+        />
+
+        <main className="content">
+          <CommandBar
+            path={displayPath}
+            canGoBack={historyIndex > 0}
+            canGoForward={historyIndex >= 0 && historyIndex < history.length - 1}
+            canGoUp={Boolean(listing?.parent ?? dirnamePath(displayPath))}
+            loading={loading}
+            query={query}
+            view={settings.view}
+            detailsOpen={settings.detailsPane}
+            searchRef={searchRef}
+            addressFocusToken={addressToken}
+            onBack={() => goHistory(historyIndex - 1)}
+            onForward={() => goHistory(historyIndex + 1)}
+            onUp={goUp}
+            onNavigate={navigate}
+            onRefresh={() => void refresh(true)}
+            onQueryChange={(next) => {
+              setQuery(next)
+              clearSelection()
+            }}
+            onViewChange={(view) => updateSettings({ view })}
+            onToggleDetails={() => updateSettings({ detailsPane: !settings.detailsPane })}
+          />
+
+          <div className="stage">
+            <Explorer
+              listing={listing}
+              entries={displayEntries}
+              totalEntries={listing?.entries.length ?? 0}
+              loading={loading}
+              error={error}
+              errorPath={errorPath}
+              query={query}
+              view={settings.view}
+              selection={selection}
+              anchorPath={anchorPath}
+              sort={settings.sort}
+              sizes={sizes}
+              onSelect={handleSelect}
+              onKeyboardSelect={handleKeyboardSelect}
+              onSelectAll={selectAll}
+              onClearSelection={clearSelection}
+              onOpen={(entry) => void openEntry(entry)}
+              onOpenSelected={() => openTargets(selectedEntries)}
+              onContextMenu={handleContextMenu}
+              onRequestSize={requestSize}
+              onSort={(key) => updateSettings({ sort: nextSort(settings.sort, key) })}
+              onRetry={() => void loadPath(errorPath ?? displayPath, { historyMode: 'none' })}
+              onGoHome={goHome}
+              onGoUp={goUp}
+              onClearSearch={() => {
+                setQuery('')
+                searchRef.current?.focus()
+              }}
+              onNewFolder={() => setDialog({ kind: 'mkdir' })}
+              onRename={openRenameDialog}
+              onDelete={openDeleteDialog}
+              onCopyPath={() => copyPath(selectedEntries.map((entry) => entry.path).join('\r\n'))}
+            />
+
+            <DetailsPane
+              open={settings.detailsPane}
+              listing={listing}
+              selected={selectedEntries}
+              sizes={sizes}
+              pinned={Boolean(pinnedSelection)}
+              onClose={() => updateSettings({ detailsPane: false })}
+              onOpen={(entry) => void openEntry(entry)}
+              onRequestSize={requestSize}
+              onTogglePin={(entry) => togglePinned(entry.path)}
+              onReveal={(entry) => void window.trove.revealPath(entry.path)}
+              onCopyPath={copyPath}
+            />
+          </div>
+
+          <StatusBar
+            itemCount={displayEntries.length}
+            selectedCount={selectedSummary.count}
+            selectedBytes={selectedSummary.bytes}
+            selectedUnknown={selectedSummary.unknown}
+            knownBytes={known.bytes}
+            pendingFolders={pendingFolders}
+            unknownFolders={known.unknownFolders}
+            errors={listing?.errors ?? 0}
+            loading={loading}
+          />
+        </main>
+      </div>
+
+      {contextMenu ? (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          items={contextItems}
+          onClose={() => setContextMenu(null)}
+        />
+      ) : null}
+
+      {settingsOpen ? (
+        <SettingsPanel
+          settings={settings}
+          version={version}
+          onUpdate={updateSettings}
+          onClose={() => setSettingsOpen(false)}
+        />
+      ) : null}
+
+      {dialog?.kind === 'rename' ? (
+        <RenameDialog
+          entry={dialog.entry}
+          onCancel={() => setDialog(null)}
+          onSubmit={submitRename}
+        />
+      ) : null}
+
+      {dialog?.kind === 'mkdir' ? (
+        <NewFolderDialog
+          parent={listing?.path ?? displayPath}
+          onCancel={() => setDialog(null)}
+          onSubmit={submitNewFolder}
+        />
+      ) : null}
+
+      {dialog?.kind === 'delete' ? (
+        <DeleteDialog
+          entries={dialog.entries}
+          onCancel={() => setDialog(null)}
+          onSubmit={submitDelete}
+          onForceSubmit={submitForceDelete}
+        />
+      ) : null}
+
+      <Toast toast={toast} onDismiss={dismissToast} />
+    </div>
+  )
+}

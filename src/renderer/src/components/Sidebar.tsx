@@ -1,0 +1,166 @@
+import {
+  Download,
+  FileText,
+  Folder,
+  HardDrive,
+  Home,
+  Image as ImageIcon,
+  Monitor,
+  Music,
+  Pin,
+  PinOff,
+  RefreshCw,
+  Video
+} from 'lucide-react'
+import type { DriveInfo, QuickAccessItem } from '../../../shared/types'
+import { basenamePath, driveUsage, formatBytes, isInside, samePath } from '../lib/format'
+
+const QUICK_ICONS: Record<string, typeof Home> = {
+  home: Home,
+  desktop: Monitor,
+  documents: FileText,
+  downloads: Download,
+  pictures: ImageIcon,
+  music: Music,
+  videos: Video
+}
+
+interface SidebarProps {
+  quickAccess: QuickAccessItem[]
+  pinnedFolders: string[]
+  drives: DriveInfo[]
+  currentPath: string
+  onNavigate: (path: string) => void
+  onUnpin: (path: string) => void
+  onRefreshDrives: () => void
+}
+
+export function Sidebar({
+  quickAccess,
+  pinnedFolders,
+  drives,
+  currentPath,
+  onNavigate,
+  onUnpin,
+  onRefreshDrives
+}: SidebarProps) {
+  return (
+    <aside className="sidebar">
+      <div className="sidebar-scroll">
+        {pinnedFolders.length > 0 ? (
+          <section className="side-section">
+            <div className="side-title">
+              <span>已固定</span>
+              <span className="side-count">{pinnedFolders.length}</span>
+            </div>
+            <div className="side-list">
+              {pinnedFolders.map((path) => {
+                const active = isInside(currentPath, path)
+                return (
+                  <div key={path} className="side-pin-wrap">
+                    <button
+                      className={`side-item ${active ? 'active' : ''}`}
+                      onClick={() => onNavigate(path)}
+                      title={path}
+                    >
+                      <Pin size={14} strokeWidth={1.7} className="side-icon pin-icon" />
+                      <span className="side-label">{basenamePath(path)}</span>
+                    </button>
+                    <button
+                      className="side-unpin"
+                      onClick={() => onUnpin(path)}
+                      aria-label={`取消固定 ${basenamePath(path)}`}
+                      data-tip="取消固定"
+                    >
+                      <PinOff size={13} strokeWidth={1.7} />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        <section className="side-section">
+          <div className="side-title">
+            <span>快速访问</span>
+          </div>
+          <div className="side-list">
+            {quickAccess.map((item) => {
+              const Icon = QUICK_ICONS[item.id] ?? Folder
+              const active = samePath(currentPath, item.path)
+              return (
+                <button
+                  key={item.id}
+                  className={`side-item ${active ? 'active' : ''}`}
+                  onClick={() => onNavigate(item.path)}
+                  title={item.path}
+                >
+                  <Icon size={15.5} strokeWidth={1.6} className="side-icon" />
+                  <span className="side-label">{item.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
+        <section className="side-section drives-section">
+          <div className="side-title">
+            <span>驱动器</span>
+            <button
+              className="side-mini-button"
+              onClick={onRefreshDrives}
+              aria-label="刷新驱动器"
+              data-tip="刷新驱动器"
+            >
+              <RefreshCw size={12} strokeWidth={1.8} />
+            </button>
+          </div>
+          <div className="drive-list">
+            {drives.map((drive) => {
+              const active = isInside(currentPath, drive.path)
+              const usage = driveUsage(drive)
+              return (
+                <button
+                  key={drive.path}
+                  className={`drive-item ${active ? 'active' : ''}`}
+                  onClick={() => onNavigate(drive.path)}
+                  title={drive.path}
+                >
+                  <div className="drive-head">
+                    <HardDrive size={15} strokeWidth={1.6} className="side-icon" />
+                    <span className="drive-label">{drive.label}</span>
+                    <span className="drive-letter">{drive.letter}</span>
+                  </div>
+                  {drive.total > 0 ? (
+                    <>
+                      <div className="drive-meter" aria-hidden="true">
+                        <span
+                          className={`drive-meter-fill ${usage > 0.94 ? 'critical' : ''}`}
+                          style={{ width: `${Math.max(2, usage * 100)}%` }}
+                        />
+                      </div>
+                      <div className="drive-meta">
+                        {formatBytes(drive.free)} 可用
+                        <span className="drive-dot">·</span>
+                        {formatBytes(drive.total)}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="drive-meta">容量未知</div>
+                  )}
+                </button>
+              )
+            })}
+            {drives.length === 0 ? <div className="side-empty">没有可用的驱动器</div> : null}
+          </div>
+        </section>
+      </div>
+
+      <div className="side-foot">
+        <span className="pulse-dot" aria-hidden="true" />
+        文件夹大小自动统计
+      </div>
+    </aside>
+  )
+}

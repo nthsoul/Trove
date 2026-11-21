@@ -1,0 +1,168 @@
+import {
+  Monitor,
+  Moon,
+  Sun,
+  ExternalLink
+} from 'lucide-react'
+import type { AppSettings, ThemeMode } from '../../../shared/types'
+import { Modal } from './Modal'
+
+interface SettingsPanelProps {
+  settings: AppSettings
+  version: string
+  onUpdate: (patch: Partial<AppSettings>) => void
+  onClose: () => void
+}
+
+const THEMES: Array<{ id: ThemeMode; label: string; icon: typeof Sun }> = [
+  { id: 'light', label: '浅色', icon: Sun },
+  { id: 'dark', label: '深色', icon: Moon },
+  { id: 'system', label: '跟随系统', icon: Monitor }
+]
+
+function Switch({
+  checked,
+  onChange,
+  label
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+  label: string
+}) {
+  return (
+    <button
+      className={`switch ${checked ? 'on' : ''}`}
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="switch-thumb" />
+    </button>
+  )
+}
+
+export function SettingsPanel({ settings, version, onUpdate, onClose }: SettingsPanelProps) {
+  return (
+    <Modal
+      title="设置"
+      description="让 Trove 更贴近你的使用习惯。"
+      width={570}
+      onClose={onClose}
+      footer={
+        <button className="btn" onClick={onClose}>
+          完成
+        </button>
+      }
+    >
+      <section className="settings-section">
+        <div className="settings-label">外观</div>
+        <div className="theme-grid">
+          {THEMES.map((theme) => {
+            const Icon = theme.icon
+            return (
+              <button
+                key={theme.id}
+                className={`theme-card ${settings.theme === theme.id ? 'active' : ''}`}
+                onClick={() => onUpdate({ theme: theme.id })}
+                aria-pressed={settings.theme === theme.id}
+              >
+                <span className={`theme-preview ${theme.id}`}>
+                  <span className="theme-preview-side" />
+                  <span className="theme-preview-main">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                </span>
+                <span className="theme-name">
+                  <Icon size={13} strokeWidth={1.7} />
+                  {theme.label}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className="settings-section">
+        <div className="settings-label">浏览</div>
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-title">显示详细信息面板</div>
+            <div className="settings-row-desc">在右侧查看所选文件的大小、日期和完整路径。</div>
+          </div>
+          <Switch
+            checked={settings.detailsPane}
+            onChange={(checked) => onUpdate({ detailsPane: checked })}
+            label="显示详细信息面板"
+          />
+        </div>
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-title">默认视图</div>
+            <div className="settings-row-desc">详细信息适合整理，大图标适合浏览图片。</div>
+          </div>
+          <div className="mini-segment">
+            <button
+              className={settings.view === 'details' ? 'active' : ''}
+              onClick={() => onUpdate({ view: 'details' })}
+            >
+              列表
+            </button>
+            <button
+              className={settings.view === 'grid' ? 'active' : ''}
+              onClick={() => onUpdate({ view: 'grid' })}
+            >
+              图标
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="settings-section">
+        <div className="settings-label">大小统计</div>
+        <div className="settings-note">
+          文件夹大小会在进入文件夹时自动统计，并显示在“大小”列。统计结果会缓存 5
+          分钟；按 F5 可重新统计。
+        </div>
+      </section>
+
+      <section className="settings-section">
+        <div className="settings-label">快捷键</div>
+        <div className="shortcut-grid">
+          <div><span>新建窗口</span><kbd>Ctrl N</kbd></div>
+          <div><span>搜索此文件夹</span><kbd>Ctrl F</kbd></div>
+          <div><span>编辑路径</span><kbd>Ctrl L</kbd></div>
+          <div><span>刷新</span><kbd>F5</kbd></div>
+          <div><span>新建文件夹</span><kbd>Ctrl ⇧ N</kbd></div>
+          <div><span>重命名</span><kbd>F2</kbd></div>
+          <div><span>移至回收站</span><kbd>Delete</kbd></div>
+          <div><span>窗口置顶</span><kbd>Ctrl ⇧ P</kbd></div>
+        </div>
+      </section>
+
+      <section className="settings-section about-section">
+        <div className="settings-label">关于</div>
+        <div className="about-row">
+          <div>
+            <div className="about-name">Trove 文件浏览器</div>
+            <div className="about-meta">版本 {version} · Electron + React</div>
+          </div>
+          <button
+            className="about-link"
+            onClick={() =>
+              window.trove.openExternal(
+                'https://github.com/anthropics/skills/tree/main/skills/frontend-design'
+              )
+            }
+          >
+            界面设计参考
+            <ExternalLink size={12} strokeWidth={1.8} />
+          </button>
+        </div>
+        <div className="about-note">完全本地运行，不上传文件名、路径或任何内容。</div>
+      </section>
+    </Modal>
+  )
+}

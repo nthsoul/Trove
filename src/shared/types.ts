@@ -1,0 +1,148 @@
+export type ThemeMode = 'light' | 'dark' | 'system'
+export type ViewMode = 'details' | 'grid'
+export type SortKey = 'name' | 'mtime' | 'type' | 'size'
+export type SortDirection = 'asc' | 'desc'
+
+export interface SortState {
+  key: SortKey
+  direction: SortDirection
+}
+
+export interface AppSettings {
+  theme: ThemeMode
+  view: ViewMode
+  detailsPane: boolean
+  sort: SortState
+  pinnedFolders: string[]
+  lastPath: string | null
+  windowBounds: { width: number; height: number } | null
+}
+
+export type FolderSizeStatus = 'pending' | 'done' | 'partial' | 'error'
+
+export interface FolderSizeInfo {
+  path: string
+  status: FolderSizeStatus
+  bytes: number
+  files: number
+  folders: number
+  error?: string
+}
+
+export interface FsEntry {
+  name: string
+  path: string
+  isDirectory: boolean
+  isSymlink: boolean
+  size: number
+  mtimeMs: number
+  ctimeMs: number
+  birthtimeMs: number
+  ext: string
+}
+
+export interface DirListing {
+  path: string
+  parent: string | null
+  name: string
+  entries: FsEntry[]
+  fileCount: number
+  folderCount: number
+  fileBytes: number
+  errors: number
+  drive: string | null
+}
+
+export interface DriveInfo {
+  path: string
+  letter: string
+  label: string
+  total: number
+  free: number
+  isSystem: boolean
+}
+
+export interface QuickAccessItem {
+  id: string
+  label: string
+  path: string
+}
+
+export interface WindowStateInfo {
+  isPinned: boolean
+  isMaximized: boolean
+  isFullScreen: boolean
+}
+
+export interface Bootstrap {
+  version: string
+  isDev: boolean
+  platform: string
+  startPath: string
+  settings: AppSettings
+  drives: DriveInfo[]
+  quickAccess: QuickAccessItem[]
+  window: WindowStateInfo
+  isDark: boolean
+}
+
+export interface SizeRequestResult {
+  status: 'cached' | 'queued' | 'error'
+  info?: FolderSizeInfo
+  message?: string
+}
+
+export interface OperationResult {
+  ok: boolean
+  error?: string
+  path?: string
+}
+
+export interface RenameRequest {
+  path: string
+  newName: string
+}
+
+export interface MakeFolderRequest {
+  parent: string
+  name: string
+}
+
+export interface SetThemeRequest {
+  isDark: boolean
+  backgroundColor: string
+  symbolColor: string
+}
+
+export interface TroveApi {
+  bootstrap(): Promise<Bootstrap>
+  listDirectory(path: string): Promise<DirListing>
+  resolvePath(input: string): Promise<string>
+  getFileIcon(path: string, large: boolean): Promise<string | null>
+  getThumbnail(path: string): Promise<string | null>
+  requestFolderSize(path: string): Promise<SizeRequestResult>
+  clearFolderSizeCache(): Promise<void>
+  onFolderSize(callback: (info: FolderSizeInfo) => void): () => void
+  onDrivesChanged(callback: (drives: DriveInfo[]) => void): () => void
+  onWindowState(callback: (state: WindowStateInfo) => void): () => void
+  onSystemTheme(callback: (isDark: boolean) => void): () => void
+  onSettingsChanged(callback: (settings: AppSettings) => void): () => void
+  openPath(path: string): Promise<OperationResult>
+  revealPath(path: string): Promise<void>
+  openExternal(url: string): Promise<void>
+  trashPaths(paths: string[]): Promise<OperationResult>
+  deletePaths(paths: string[]): Promise<OperationResult>
+  renameEntry(request: RenameRequest): Promise<OperationResult>
+  makeFolder(request: MakeFolderRequest): Promise<OperationResult>
+  copyText(text: string): Promise<void>
+  updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
+  refreshDrives(): Promise<DriveInfo[]>
+  newWindow(path?: string): Promise<void>
+  setPinned(pinned: boolean): Promise<WindowStateInfo>
+  getWindowState(): Promise<WindowStateInfo>
+  setWindowTitle(title: string): Promise<void>
+  setThemeColors(theme: SetThemeRequest): Promise<void>
+  minimize(): Promise<void>
+  toggleMaximize(): Promise<void>
+  closeWindow(): Promise<void>
+}
