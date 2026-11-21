@@ -1236,7 +1236,7 @@ export default function App() {
         setAddressToken((value) => value + 1)
         return
       }
-      if (mod && event.key.toLowerCase() === 'f') {
+      if (mod && !event.shiftKey && event.key.toLowerCase() === 'f') {
         event.preventDefault()
         searchRef.current?.focus()
         searchRef.current?.select()
