@@ -32,6 +32,7 @@ interface SecondaryPaneProps {
   opener: FolderOpener
   onViewChange: (view: ViewMode) => void
   onClose: () => void
+  onDropPaths?: (destination: string, paths: string[], copy: boolean) => void
   style?: CSSProperties
 }
 
@@ -48,6 +49,7 @@ export function SecondaryPane({
   opener,
   onViewChange,
   onClose,
+  onDropPaths,
   style
 }: SecondaryPaneProps) {
   const [history, setHistory] = useState<string[]>([initialPath])
@@ -414,6 +416,7 @@ export function SecondaryPane({
           onDelete={() => void removeSelected()}
           onCopyPath={copyPath}
           columnStorageKey="trove.columnWidths.secondary.v1"
+          onDropPaths={onDropPaths}
         />
       </div>
 

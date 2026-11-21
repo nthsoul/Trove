@@ -7,6 +7,7 @@ import {
   Columns2,
   Eye,
   EyeOff,
+  Globe2,
   LayoutGrid,
   PanelRight,
   Pencil,
@@ -46,6 +47,7 @@ interface CommandBarProps {
   onToggleSplit: () => void
   onToggleUsage: () => void
   onToggleTerminal: () => void
+  onGlobalSearch: () => void
 }
 
 export function CommandBar({
@@ -73,7 +75,8 @@ export function CommandBar({
   onToggleHidden,
   onToggleSplit,
   onToggleUsage,
-  onToggleTerminal
+  onToggleTerminal,
+  onGlobalSearch
 }: CommandBarProps) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(path)
@@ -320,6 +323,15 @@ export function CommandBar({
         ) : (
           <EyeOff size={16} strokeWidth={1.7} />
         )}
+      </button>
+
+      <button
+        className="nav-button"
+        onClick={onGlobalSearch}
+        data-tip="递归 / 全局搜索  Ctrl+Shift+F"
+        aria-label="打开递归全局搜索"
+      >
+        <Globe2 size={16} strokeWidth={1.7} />
       </button>
 
       <button

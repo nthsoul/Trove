@@ -5,10 +5,16 @@ import type {
   DirListing,
   DiskUsageResult,
   DriveInfo,
+  FileOperationProgress,
+  FileOperationResult,
+  FileUndo,
   FolderSizeInfo,
   MakeFolderRequest,
   OperationResult,
   RenameRequest,
+  SearchFilters,
+  SearchProgress,
+  SearchResult,
   SetThemeRequest,
   SizeRequestResult,
   TerminalDataEvent,
@@ -53,6 +59,23 @@ const api: TroveApi = {
     ipcRenderer.invoke('fs:mkdir', request) as Promise<OperationResult>,
   copyText: (text) => ipcRenderer.invoke('fs:copy-text', text) as Promise<void>,
   readClipboard: () => ipcRenderer.invoke('fs:read-text') as Promise<string>,
+  copyEntries: (paths, destination, policy, operationId) =>
+    ipcRenderer.invoke('fs:copy-entries', paths, destination, policy, operationId) as Promise<FileOperationResult>,
+  moveEntries: (paths, destination, policy, operationId) =>
+    ipcRenderer.invoke('fs:move-entries', paths, destination, policy, operationId) as Promise<FileOperationResult>,
+  cancelFileOperation: (operationId) =>
+    ipcRenderer.invoke('fs:cancel-operation', operationId) as Promise<void>,
+  undoFileOperation: (record: FileUndo) =>
+    ipcRenderer.invoke('fs:undo-operation', record) as Promise<OperationResult>,
+  createFile: (request: MakeFolderRequest) =>
+    ipcRenderer.invoke('fs:create-file', request) as Promise<OperationResult>,
+  onFileOperationProgress: (callback) =>
+    subscribe<FileOperationProgress>('file-op:progress', callback),
+  searchFiles: (root, filters: SearchFilters, recursive, operationId) =>
+    ipcRenderer.invoke('fs:search', root, filters, recursive, operationId) as Promise<SearchResult>,
+  cancelSearch: (operationId) =>
+    ipcRenderer.invoke('fs:cancel-search', operationId) as Promise<void>,
+  onSearchProgress: (callback) => subscribe<SearchProgress>('search:progress', callback),
   createTerminal: (cwd, cols, rows) =>
     ipcRenderer.invoke('terminal:create', cwd, cols, rows) as Promise<string>,
   writeTerminal: (id, data) => ipcRenderer.send('terminal:write', id, data),

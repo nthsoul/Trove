@@ -152,6 +152,64 @@ export interface TerminalExitEvent {
   exitCode: number
 }
 
+export type ConflictPolicy = 'replace' | 'skip' | 'rename'
+
+export interface FileConflict {
+  source: string
+  target: string
+  name: string
+}
+
+export interface FileUndo {
+  kind: 'copy' | 'move' | 'mkdir' | 'rename'
+  created?: string[]
+  moves?: Array<{ from: string; to: string }>
+  path?: string
+  from?: string
+  to?: string
+}
+
+export interface FileOperationResult extends OperationResult {
+  conflicts?: FileConflict[]
+  undo?: FileUndo
+  cancelled?: boolean
+}
+
+export interface FileOperationProgress {
+  id: string
+  kind: 'copy' | 'move'
+  phase: 'scanning' | 'copying' | 'moving' | 'done' | 'cancelled' | 'error'
+  current: string
+  doneBytes: number
+  totalBytes: number
+  doneFiles: number
+  totalFiles: number
+}
+
+export interface SearchFilters {
+  terms: string[]
+  exclude: string[]
+  extensions: string[]
+  types: string[]
+  minSize: number | null
+  maxSize: number | null
+  modifiedAfter: number | null
+  modifiedBefore: number | null
+}
+
+export interface SearchProgress {
+  id: string
+  scanned: number
+  found: number
+  done: boolean
+  current: string
+}
+
+export interface SearchResult {
+  entries: FsEntry[]
+  truncated: boolean
+}
+
 export interface TroveApi {
   bootstrap(): Promise<Bootstrap>
   listDirectory(path: string): Promise<DirListing>
@@ -177,6 +235,30 @@ export interface TroveApi {
   makeFolder(request: MakeFolderRequest): Promise<OperationResult>
   copyText(text: string): Promise<void>
   readClipboard(): Promise<string>
+  copyEntries(
+    paths: string[],
+    destination: string,
+    policy: ConflictPolicy | undefined,
+    operationId: string
+  ): Promise<FileOperationResult>
+  moveEntries(
+    paths: string[],
+    destination: string,
+    policy: ConflictPolicy | undefined,
+    operationId: string
+  ): Promise<FileOperationResult>
+  cancelFileOperation(operationId: string): Promise<void>
+  undoFileOperation(record: FileUndo): Promise<OperationResult>
+  createFile(request: MakeFolderRequest): Promise<OperationResult>
+  onFileOperationProgress(callback: (progress: FileOperationProgress) => void): () => void
+  searchFiles(
+    root: string,
+    filters: SearchFilters,
+    recursive: boolean,
+    operationId: string
+  ): Promise<SearchResult>
+  cancelSearch(operationId: string): Promise<void>
+  onSearchProgress(callback: (progress: SearchProgress) => void): () => void
   createTerminal(cwd: string, cols: number, rows: number): Promise<string>
   writeTerminal(id: string, data: string): void
   resizeTerminal(id: string, cols: number, rows: number): void

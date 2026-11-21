@@ -114,6 +114,7 @@ interface ExplorerProps {
   onDelete: () => void
   onCopyPath: () => void
   columnStorageKey?: string
+  onDropPaths?: (destination: string, paths: string[], copy: boolean) => void
 }
 
 interface RowProps {
@@ -165,6 +166,8 @@ function DetailsRow({
       role="option"
       aria-selected={selected}
       title={entry.path}
+      data-path={entry.path}
+      data-directory={entry.isDirectory ? 'true' : 'false'}
       draggable
       onDragStart={(event) => onEntryDragStart(entry, event)}
       onMouseDown={(event) => {
@@ -411,7 +414,8 @@ export function Explorer(props: ExplorerProps) {
     onRename,
     onDelete,
     onCopyPath,
-    columnStorageKey = COLUMN_STORAGE_KEY
+    columnStorageKey = COLUMN_STORAGE_KEY,
+    onDropPaths
   } = props
 
   const rowsRef = useRef<HTMLDivElement>(null)
@@ -853,6 +857,28 @@ export function Explorer(props: ExplorerProps) {
             role="listbox"
             aria-multiselectable="true"
             tabIndex={0}
+            onDragOver={(event) => {
+              if (!onDropPaths) return
+              if (!Array.from(event.dataTransfer.types).includes('application/x-trove-paths')) return
+              event.preventDefault()
+              event.dataTransfer.dropEffect = event.ctrlKey ? 'copy' : 'move'
+            }}
+            onDrop={(event) => {
+              if (!onDropPaths) return
+              const raw = event.dataTransfer.getData('application/x-trove-paths')
+              if (!raw) return
+              event.preventDefault()
+              let paths: string[] = []
+              try {
+                paths = JSON.parse(raw) as string[]
+              } catch {
+                return
+              }
+              const row = (event.target as HTMLElement).closest('.file-row') as HTMLElement | null
+              const target = row?.dataset.path
+              const destination = row?.dataset.directory === 'true' && target ? target : listing?.path
+              if (destination) onDropPaths(destination, paths, event.ctrlKey)
+            }}
             onScroll={(event) => {
               setScrollTop(event.currentTarget.scrollTop)
               if (headerRef.current) {
@@ -863,6 +889,11 @@ export function Explorer(props: ExplorerProps) {
             onClick={() => {
               onClearSelection()
               listRef.current?.focus()
+            }}
+            onContextMenu={(event) => {
+              if (event.target !== event.currentTarget) return
+              event.preventDefault()
+              onContextMenu(event, null)
             }}
           >
             {state ?? (

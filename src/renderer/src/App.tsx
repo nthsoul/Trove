@@ -5,10 +5,12 @@ import type {
   PointerEvent as ReactPointerEvent
 } from 'react'
 import {
+  ClipboardPaste,
   Code2,
   Command,
   Copy,
   ExternalLink,
+  FilePlus2,
   FolderOpen,
   FolderPlus,
   Info,
@@ -18,16 +20,22 @@ import {
   Pin,
   PinOff,
   RefreshCw,
+  Scissors,
   SquarePlus,
   SquareTerminal,
   Terminal,
-  Trash2
+  Trash2,
+  Undo2
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type {
   AppSettings,
+  ConflictPolicy,
   DirListing,
   DriveInfo,
+  FileConflict,
+  FileOperationProgress,
+  FileUndo,
   FolderOpener,
   FsEntry,
   FolderSizeInfo,
@@ -35,10 +43,14 @@ import type {
   WindowStateInfo
 } from '../../shared/types'
 import { CommandBar } from './components/CommandBar'
+import { ConflictDialog } from './components/ConflictDialog'
 import { ContextMenu, type MenuEntry } from './components/ContextMenu'
 import { DetailsPane } from './components/DetailsPane'
 import { Explorer } from './components/Explorer'
 import { DeleteDialog, NewFolderDialog, RenameDialog } from './components/FileDialogs'
+import { GlobalSearchPanel } from './components/GlobalSearchPanel'
+import { NewFileDialog } from './components/NewFileDialog'
+import { OperationPanel } from './components/OperationPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { SecondaryPane } from './components/SecondaryPane'
 import { Sidebar } from './components/Sidebar'
@@ -100,6 +112,7 @@ type TabPatch = Partial<ExplorerTab> | ((tab: ExplorerTab) => Partial<ExplorerTa
 type DialogState =
   | { kind: 'rename'; entry: FsEntry; tabId: string }
   | { kind: 'mkdir'; tabId: string }
+  | { kind: 'newfile'; tabId: string }
   | { kind: 'delete'; entries: FsEntry[]; tabId: string }
 
 interface ContextState {
@@ -177,8 +190,23 @@ export default function App() {
   const [splitOpen, setSplitOpen] = useState(false)
   const [splitPath, setSplitPath] = useState('')
   const [splitRatio, setSplitRatio] = useState(0.5)
+  const [splitRefresh, setSplitRefresh] = useState(0)
   const [terminalOpen, setTerminalOpen] = useState(false)
   const [usageOpen, setUsageOpen] = useState(false)
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
+  const [clipboardState, setClipboardState] = useState<{
+    mode: 'copy' | 'cut'
+    paths: string[]
+  } | null>(null)
+  const [undoStack, setUndoStack] = useState<FileUndo[]>([])
+  const [operationProgress, setOperationProgress] = useState<FileOperationProgress | null>(null)
+  const [conflictState, setConflictState] = useState<{
+    kind: 'copy' | 'move'
+    paths: string[]
+    destination: string
+    conflicts: FileConflict[]
+  } | null>(null)
+  const operationIdRef = useRef<string | null>(null)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [addressToken, setAddressToken] = useState(0)
   const workspaceRef = useRef<HTMLDivElement>(null)
@@ -784,6 +812,121 @@ export default function App() {
     [showToast]
   )
 
+  useEffect(() => {
+    return window.trove.onFileOperationProgress((progress) => {
+      setOperationProgress(progress)
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!operationProgress) return
+    if (operationProgress.phase === 'done' || operationProgress.phase === 'cancelled') {
+      const timer = window.setTimeout(() => setOperationProgress(null), 1200)
+      return () => window.clearTimeout(timer)
+    }
+    if (operationProgress.phase === 'error') {
+      const timer = window.setTimeout(() => setOperationProgress(null), 4000)
+      return () => window.clearTimeout(timer)
+    }
+    return undefined
+  }, [operationProgress])
+
+  const runFileOperation = useCallback(
+    async (
+      kind: 'copy' | 'move',
+      paths: string[],
+      destination: string,
+      policy?: ConflictPolicy
+    ): Promise<void> => {
+      if (paths.length === 0) return
+      const id = `file-op-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+      operationIdRef.current = id
+      setOperationProgress({
+        id,
+        kind,
+        phase: 'scanning',
+        current: destination,
+        doneBytes: 0,
+        totalBytes: 0,
+        doneFiles: 0,
+        totalFiles: 0
+      })
+      const result =
+        kind === 'copy'
+          ? await window.trove.copyEntries(paths, destination, policy, id)
+          : await window.trove.moveEntries(paths, destination, policy, id)
+      operationIdRef.current = null
+      if (result.conflicts?.length) {
+        setOperationProgress(null)
+        setConflictState({ kind, paths, destination, conflicts: result.conflicts })
+        return
+      }
+      if (result.ok) {
+        if (result.undo) setUndoStack((previous) => [...previous, result.undo as FileUndo])
+        if (kind === 'move') setClipboardState(null)
+        await refresh(true)
+        setSplitRefresh((previous) => previous + 1)
+        showToast(kind === 'copy' ? '复制完成' : '移动完成')
+      } else if (!result.cancelled) {
+        showToast(result.error ?? '文件操作失败。', 'error')
+      }
+      if (result.cancelled) setOperationProgress(null)
+    },
+    [refresh, showToast]
+  )
+
+  const copySelection = useCallback(
+    (mode: 'copy' | 'cut'): void => {
+      if (selectedEntries.length === 0) return
+      setClipboardState({ mode, paths: selectedEntries.map((entry) => entry.path) })
+      showToast(mode === 'copy' ? `已复制 ${selectedEntries.length} 个项目` : `已剪切 ${selectedEntries.length} 个项目`)
+    },
+    [selectedEntries, showToast]
+  )
+
+  const pasteInto = useCallback(
+    (destination?: string): void => {
+      if (!clipboardState) return
+      const target =
+        destination ??
+        (selectedEntries.length === 1 && selectedEntries[0].isDirectory
+          ? selectedEntries[0].path
+          : displayPath)
+      if (!target) return
+      void runFileOperation(
+        clipboardState.mode === 'cut' ? 'move' : 'copy',
+        clipboardState.paths,
+        target
+      )
+    },
+    [clipboardState, displayPath, runFileOperation, selectedEntries]
+  )
+
+  const undoLastOperation = useCallback((): void => {
+    const record = undoStack[undoStack.length - 1]
+    if (!record) {
+      showToast('没有可撤销的操作')
+      return
+    }
+    setUndoStack((previous) => previous.slice(0, -1))
+    void window.trove.undoFileOperation(record).then(async (result) => {
+      if (!result.ok) {
+        showToast(result.error ?? '撤销失败。', 'error')
+        return
+      }
+      await refresh(true)
+      showToast('已撤销上一步操作')
+    })
+  }, [refresh, showToast, undoStack])
+
+  const handleDropPaths = useCallback(
+    (destination: string, paths: string[], copy: boolean): void => {
+      if (paths.length === 0) return
+      void runFileOperation(copy ? 'copy' : 'move', paths, destination)
+    },
+    [runFileOperation]
+  )
+
   const launchFolderWith = useCallback(
     (entry: FsEntry, openerId: string): void => {
       if (!entry.isDirectory) return
@@ -814,14 +957,19 @@ export default function App() {
 
   const handleEntryDragStart = useCallback(
     (entry: FsEntry, event: ReactDragEvent<HTMLElement>): void => {
-      event.dataTransfer.effectAllowed = 'copy'
+      const paths =
+        selectedEntries.length > 0
+          ? selectedEntries.map((selected) => selected.path)
+          : [entry.path]
+      event.dataTransfer.effectAllowed = 'copyMove'
+      event.dataTransfer.setData('application/x-trove-paths', JSON.stringify(paths))
       event.dataTransfer.setData('application/x-trove-pin', entry.path)
       if (entry.isDirectory) {
         event.dataTransfer.setData('application/x-trove-folder', entry.path)
       }
-      event.dataTransfer.setData('text/plain', entry.path)
+      event.dataTransfer.setData('text/plain', paths.join('\r\n'))
     },
-    []
+    [selectedEntries]
   )
 
   const pinDroppedPath = useCallback(
@@ -912,6 +1060,10 @@ export default function App() {
       if (!result.ok) return result.error ?? '无法重命名。'
       setDialog(null)
       const newPath = result.path ?? dialog.entry.path
+      setUndoStack((previous) => [
+        ...previous,
+        { kind: 'rename', from: dialog.entry.path, to: newPath }
+      ])
       await loadPath(dialog.tabId, dialogBasePath, {
         historyMode: 'none',
         selectPaths: [newPath]
@@ -929,11 +1081,37 @@ export default function App() {
       const result = await window.trove.makeFolder({ parent: dialogBasePath, name })
       if (!result.ok) return result.error ?? '无法创建文件夹。'
       setDialog(null)
+      if (result.path) {
+        setUndoStack((previous) => [...previous, { kind: 'mkdir', path: result.path as string }])
+      }
       await loadPath(dialog.tabId, dialogBasePath, {
         historyMode: 'none',
         selectPaths: result.path ? [result.path] : []
       })
       showToast('已创建文件夹')
+      return null
+    },
+    [dialog, dialogBasePath, loadPath, showToast]
+  )
+
+  const submitNewFile = useCallback(
+    async (name: string): Promise<string | null> => {
+      if (!dialog || dialog.kind !== 'newfile') return null
+      if (!dialogBasePath) return '当前位置不可用。'
+      const result = await window.trove.createFile({ parent: dialogBasePath, name })
+      if (!result.ok) return result.error ?? '无法创建文件。'
+      setDialog(null)
+      if (result.path) {
+        setUndoStack((previous) => [
+          ...previous,
+          { kind: 'copy', created: [result.path as string] }
+        ])
+      }
+      await loadPath(dialog.tabId, dialogBasePath, {
+        historyMode: 'none',
+        selectPaths: result.path ? [result.path] : []
+      })
+      showToast('已创建文件')
       return null
     },
     [dialog, dialogBasePath, loadPath, showToast]
@@ -1036,6 +1214,11 @@ export default function App() {
         toggleWindowPin()
         return
       }
+      if (mod && event.shiftKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        setGlobalSearchOpen(true)
+        return
+      }
       if (mod && !event.shiftKey && event.key.toLowerCase() === 'n') {
         event.preventDefault()
         newTabShortcut()
@@ -1065,6 +1248,26 @@ export default function App() {
       if (!typing && mod && event.shiftKey && event.key.toLowerCase() === 'c') {
         event.preventDefault()
         copyPath(selectedEntries.map((entry) => entry.path).join('\r\n'))
+        return
+      }
+      if (!typing && mod && !event.shiftKey && event.key.toLowerCase() === 'c') {
+        event.preventDefault()
+        copySelection('copy')
+        return
+      }
+      if (!typing && mod && !event.shiftKey && event.key.toLowerCase() === 'x') {
+        event.preventDefault()
+        copySelection('cut')
+        return
+      }
+      if (!typing && mod && !event.shiftKey && event.key.toLowerCase() === 'v') {
+        event.preventDefault()
+        pasteInto()
+        return
+      }
+      if (!typing && mod && !event.shiftKey && event.key.toLowerCase() === 'z') {
+        event.preventDefault()
+        undoLastOperation()
         return
       }
       if (event.altKey && event.key === 'ArrowLeft') {
@@ -1100,6 +1303,7 @@ export default function App() {
     closeTab,
     contextMenu,
     copyPath,
+    copySelection,
     cycleTab,
     dialog,
     goHistory,
@@ -1107,6 +1311,8 @@ export default function App() {
     historyIndex,
     newTabShortcut,
     openDeleteDialog,
+    pasteInto,
+    undoLastOperation,
     openNewTab,
     openRenameDialog,
     refresh,
@@ -1156,6 +1362,32 @@ export default function App() {
       })
     }
     contextItems.push(
+      { separator: true },
+      {
+        id: 'copy-files',
+        label: '复制',
+        icon: Copy,
+        shortcut: 'Ctrl C',
+        onSelect: () => copySelection('copy')
+      },
+      {
+        id: 'cut-files',
+        label: '剪切',
+        icon: Scissors,
+        shortcut: 'Ctrl X',
+        onSelect: () => copySelection('cut')
+      },
+      {
+        id: 'paste-files',
+        label: '粘贴',
+        icon: ClipboardPaste,
+        shortcut: 'Ctrl V',
+        disabled: !clipboardState,
+        onSelect: () =>
+          pasteInto(
+            menuSingle?.isDirectory ? menuSingle.path : displayPath
+          )
+      },
       { separator: true },
       {
         id: 'copy',
@@ -1240,6 +1472,28 @@ export default function App() {
         icon: FolderPlus,
         shortcut: 'Ctrl ⇧ N',
         onSelect: () => setDialog({ kind: 'mkdir', tabId: activeTab.id })
+      },
+      {
+        id: 'new-file',
+        label: '新建文件',
+        icon: FilePlus2,
+        onSelect: () => setDialog({ kind: 'newfile', tabId: activeTab.id })
+      },
+      {
+        id: 'paste-here',
+        label: '粘贴',
+        icon: ClipboardPaste,
+        shortcut: 'Ctrl V',
+        disabled: !clipboardState,
+        onSelect: () => pasteInto(displayPath)
+      },
+      {
+        id: 'undo',
+        label: '撤销上一步',
+        icon: Undo2,
+        shortcut: 'Ctrl Z',
+        disabled: undoStack.length === 0,
+        onSelect: undoLastOperation
       },
       {
         id: 'refresh',
@@ -1404,6 +1658,7 @@ export default function App() {
             onToggleSplit={toggleSplit}
             onToggleUsage={() => setUsageOpen(true)}
             onToggleTerminal={() => setTerminalOpen((previous) => !previous)}
+            onGlobalSearch={() => setGlobalSearchOpen(true)}
           />
 
           <div className="stage">
@@ -1447,6 +1702,7 @@ export default function App() {
               onRename={openRenameDialog}
               onDelete={openDeleteDialog}
               onCopyPath={() => copyPath(selectedEntries.map((entry) => entry.path).join('\r\n'))}
+              onDropPaths={handleDropPaths}
             />
 
             <DetailsPane
@@ -1498,13 +1754,14 @@ export default function App() {
 
         {splitOpen && splitPath ? (
           <SecondaryPane
-            key={splitPath}
+            key={`${splitPath}-${splitRefresh}`}
             initialPath={splitPath}
             view={settings.view}
             showHidden={settings.showHidden}
             opener={preferredOpener}
             onViewChange={(view) => updateSettings({ view })}
             onClose={() => setSplitOpen(false)}
+            onDropPaths={handleDropPaths}
             style={{ flexBasis: `calc(${splitRatio * 100}% - 3px)` }}
           />
         ) : null}
@@ -1554,6 +1811,14 @@ export default function App() {
         />
       ) : null}
 
+      {dialog?.kind === 'newfile' ? (
+        <NewFileDialog
+          parent={dialogBasePath}
+          onCancel={() => setDialog(null)}
+          onSubmit={submitNewFile}
+        />
+      ) : null}
+
       {dialog?.kind === 'delete' ? (
         <DeleteDialog
           entries={dialog.entries}
@@ -1565,6 +1830,42 @@ export default function App() {
 
       {usageOpen ? (
         <UsagePanel rootPath={displayPath} onClose={() => setUsageOpen(false)} />
+      ) : null}
+
+      {globalSearchOpen ? (
+        <GlobalSearchPanel
+          rootPath={displayPath}
+          onClose={() => setGlobalSearchOpen(false)}
+          onOpenFolder={(path) => {
+            setGlobalSearchOpen(false)
+            navigate(path)
+          }}
+        />
+      ) : null}
+
+      {operationProgress ? (
+        <OperationPanel
+          progress={operationProgress}
+          onCancel={() => {
+            if (operationIdRef.current) {
+              void window.trove.cancelFileOperation(operationIdRef.current)
+            }
+          }}
+        />
+      ) : null}
+
+      {conflictState ? (
+        <ConflictDialog
+          conflicts={conflictState.conflicts}
+          onCancel={() => setConflictState(null)}
+          onChoose={(policy) => {
+            const state = conflictState
+            setConflictState(null)
+            if (state) {
+              void runFileOperation(state.kind, state.paths, state.destination, policy)
+            }
+          }}
+        />
       ) : null}
 
       <Toast toast={toast} onDismiss={dismissToast} />

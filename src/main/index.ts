@@ -12,10 +12,13 @@ import { basename, dirname, isAbsolute, join } from 'node:path'
 import type {
   AppSettings,
   Bootstrap,
+  ConflictPolicy,
   DriveInfo,
+  FileUndo,
   MakeFolderRequest,
   QuickAccessItem,
   RenameRequest,
+  SearchFilters,
   SetThemeRequest
 } from '../shared/types'
 import { FolderSizeService } from './folder-size'
@@ -34,6 +37,13 @@ import { SettingsStore } from './settings'
 import { showNativeContextMenu } from './native-menu'
 import { disposeAllTerminals, registerTerminalIpc } from './terminal'
 import { scanDiskUsage } from './tools'
+import {
+  cancelFileOperation,
+  copyOrMove,
+  createFile,
+  undoFileOperation
+} from './file-operations'
+import { cancelSearch, searchFiles } from './search'
 import { listFolderOpeners, openFolderWith } from './openers'
 import { DARK_TITLEBAR, LIGHT_TITLEBAR, WindowManager, resolveExistingPath } from './windows'
 
@@ -310,6 +320,50 @@ function registerIpc(): void {
       throw new Error('路径无效。')
     }
     return scanDiskUsage(target)
+  })
+
+  ipcMain.handle('fs:copy-entries', async (event, paths: string[], destination: string, policy: ConflictPolicy | undefined, id: string) => {
+    return copyOrMove('copy', paths ?? [], destination, policy, id, (progress) => {
+      if (!event.sender.isDestroyed()) event.sender.send('file-op:progress', progress)
+    })
+  })
+
+  ipcMain.handle('fs:move-entries', async (event, paths: string[], destination: string, policy: ConflictPolicy | undefined, id: string) => {
+    return copyOrMove('move', paths ?? [], destination, policy, id, (progress) => {
+      if (!event.sender.isDestroyed()) event.sender.send('file-op:progress', progress)
+    })
+  })
+
+  ipcMain.handle('fs:cancel-operation', async (_event, id: string) => {
+    cancelFileOperation(id)
+  })
+
+  ipcMain.handle('fs:undo-operation', async (_event, record: FileUndo) => {
+    return undoFileOperation(record)
+  })
+
+  ipcMain.handle('fs:create-file', async (_event, request: MakeFolderRequest) => {
+    if (!request?.parent || !request.name) return { ok: false, error: '名称无效。' }
+    return createFile(request.parent, request.name)
+  })
+
+  ipcMain.handle(
+    'fs:search',
+    async (
+      event,
+      root: string,
+      filters: SearchFilters,
+      recursive: boolean,
+      id: string
+    ) => {
+      return searchFiles(root, filters, recursive, id, (progress) => {
+        if (!event.sender.isDestroyed()) event.sender.send('search:progress', progress)
+      })
+    }
+  )
+
+  ipcMain.handle('fs:cancel-search', async (_event, id: string) => {
+    cancelSearch(id)
   })
 
   ipcMain.handle('app:settings:update', async (_event, patch: Partial<AppSettings>) => {
