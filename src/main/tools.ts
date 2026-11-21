@@ -1,14 +1,7 @@
-import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { basename, join } from 'node:path'
-import { promisify } from 'node:util'
-import type {
-  DiskUsageNode,
-  DiskUsageResult,
-  TerminalResult
-} from '../shared/types'
+import type { DiskUsageNode, DiskUsageResult } from '../shared/types'
 
-const execFileAsync = promisify(execFile)
 const MAX_USAGE_NODES = 60000
 
 export async function scanDiskUsage(rootPath: string): Promise<DiskUsageResult> {
@@ -82,54 +75,5 @@ export async function scanDiskUsage(rootPath: string): Promise<DiskUsageResult> 
     totalFiles,
     totalFolders,
     truncated
-  }
-}
-
-export async function runTerminalCommand(
-  cwd: string,
-  command: string
-): Promise<TerminalResult> {
-  const escapedCwd = cwd.replace(/'/g, "''")
-  const script = [
-    '$ProgressPreference = "SilentlyContinue"',
-    '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
-    `Set-Location -LiteralPath '${escapedCwd}'`,
-    command
-  ].join('\r\n')
-  const encoded = Buffer.from(script, 'utf16le').toString('base64')
-
-  try {
-    const { stdout, stderr } = await execFileAsync(
-      join(
-        process.env.SystemRoot ?? 'C:\\Windows',
-        'System32',
-        'WindowsPowerShell',
-        'v1.0',
-        'powershell.exe'
-      ),
-      [
-        '-NoLogo',
-        '-NoProfile',
-        '-NonInteractive',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-EncodedCommand',
-        encoded
-      ],
-      {
-        cwd,
-        windowsHide: true,
-        timeout: 30000,
-        maxBuffer: 10 * 1024 * 1024
-      }
-    )
-    return { output: `${stdout}${stderr}`.trimEnd(), cwd, code: 0 }
-  } catch (error) {
-    const value = error as { stdout?: string; stderr?: string; code?: number; message?: string }
-    return {
-      output: `${value.stdout ?? ''}${value.stderr ?? value.message ?? ''}`.trimEnd(),
-      cwd,
-      code: value.code ?? 1
-    }
   }
 }

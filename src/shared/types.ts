@@ -142,10 +142,14 @@ export interface DiskUsageResult {
   truncated: boolean
 }
 
-export interface TerminalResult {
-  output: string
-  cwd: string
-  code: number | null
+export interface TerminalDataEvent {
+  id: string
+  data: string
+}
+
+export interface TerminalExitEvent {
+  id: string
+  exitCode: number
 }
 
 export interface TroveApi {
@@ -173,8 +177,13 @@ export interface TroveApi {
   makeFolder(request: MakeFolderRequest): Promise<OperationResult>
   copyText(text: string): Promise<void>
   readClipboard(): Promise<string>
+  createTerminal(cwd: string, cols: number, rows: number): Promise<string>
+  writeTerminal(id: string, data: string): void
+  resizeTerminal(id: string, cols: number, rows: number): void
+  disposeTerminal(id: string): void
+  onTerminalData(callback: (event: TerminalDataEvent) => void): () => void
+  onTerminalExit(callback: (event: TerminalExitEvent) => void): () => void
   scanDiskUsage(path: string): Promise<DiskUsageResult>
-  runTerminalCommand(cwd: string, command: string): Promise<TerminalResult>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
   refreshDrives(): Promise<DriveInfo[]>
   setPinned(pinned: boolean): Promise<WindowStateInfo>

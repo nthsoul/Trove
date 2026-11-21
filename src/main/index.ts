@@ -32,7 +32,8 @@ import {
 } from './fs-service'
 import { SettingsStore } from './settings'
 import { showNativeContextMenu } from './native-menu'
-import { runTerminalCommand, scanDiskUsage } from './tools'
+import { disposeAllTerminals, registerTerminalIpc } from './terminal'
+import { scanDiskUsage } from './tools'
 import { listFolderOpeners, openFolderWith } from './openers'
 import { DARK_TITLEBAR, LIGHT_TITLEBAR, WindowManager, resolveExistingPath } from './windows'
 
@@ -311,13 +312,6 @@ function registerIpc(): void {
     return scanDiskUsage(target)
   })
 
-  ipcMain.handle('tools:terminal', async (_event, cwd: string, command: string) => {
-    if (typeof cwd !== 'string' || typeof command !== 'string') {
-      return { output: '参数无效。', cwd: '', code: 1 }
-    }
-    return runTerminalCommand(cwd, command)
-  })
-
   ipcMain.handle('app:settings:update', async (_event, patch: Partial<AppSettings>) => {
     const next = settingsStore.update(patch ?? {})
     windows.broadcast('settings:changed', next)
@@ -413,6 +407,7 @@ async function start(): Promise<void> {
 
   const cliPath = parseCliPath(process.argv)
   const initial = cliPath ? resolveExistingPath(cliPath) : null
+  registerTerminalIpc()
   windows.create(initial)
 }
 
@@ -447,6 +442,7 @@ if (!gotLock) {
     if (quitting) return
     event.preventDefault()
     quitting = true
+    disposeAllTerminals()
     void (settingsStore?.flush() ?? Promise.resolve()).finally(() => app.quit())
   })
 

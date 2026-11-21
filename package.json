@@ -1,7 +1,7 @@
 {
   "name": "trove-file-browser",
   "productName": "Trove",
-  "version": "1.4.7",
+  "version": "1.4.8",
   "description": "Trove — 一个安静、精致的 Windows 文件浏览器",
   "main": "./out/main/index.js",
   "author": "Trove",
@@ -22,13 +22,18 @@
     "features": "node scripts/features-test.mjs",
     "columns": "node scripts/columns-test.mjs",
     "features3": "node scripts/features3-test.mjs",
+    "terminal": "node scripts/xterm-terminal-test.mjs",
+    "search": "node scripts/search-test.mjs",
     "search-terminal": "node scripts/search-terminal-test.mjs",
     "shell-menu": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-shell-menu.ps1",
     "shots": "node scripts/screenshot.mjs"
   },
   "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "koffi": "^3.3.8",
     "lucide-react": "^1.77.0",
+    "node-pty": "^1.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -50,7 +55,8 @@
     "copyright": "Copyright © 2026 Trove",
     "asar": true,
     "asarUnpack": [
-      "**/node_modules/koffi/**"
+      "**/node_modules/koffi/**",
+      "**/node_modules/node-pty/**"
     ],
     "extraResources": [
       {

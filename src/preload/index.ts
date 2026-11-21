@@ -11,7 +11,8 @@ import type {
   RenameRequest,
   SetThemeRequest,
   SizeRequestResult,
-  TerminalResult,
+  TerminalDataEvent,
+  TerminalExitEvent,
   TroveApi,
   WindowStateInfo
 } from '../shared/types'
@@ -52,10 +53,15 @@ const api: TroveApi = {
     ipcRenderer.invoke('fs:mkdir', request) as Promise<OperationResult>,
   copyText: (text) => ipcRenderer.invoke('fs:copy-text', text) as Promise<void>,
   readClipboard: () => ipcRenderer.invoke('fs:read-text') as Promise<string>,
+  createTerminal: (cwd, cols, rows) =>
+    ipcRenderer.invoke('terminal:create', cwd, cols, rows) as Promise<string>,
+  writeTerminal: (id, data) => ipcRenderer.send('terminal:write', id, data),
+  resizeTerminal: (id, cols, rows) => ipcRenderer.send('terminal:resize', id, cols, rows),
+  disposeTerminal: (id) => ipcRenderer.send('terminal:dispose', id),
+  onTerminalData: (callback) => subscribe<TerminalDataEvent>('terminal:data', callback),
+  onTerminalExit: (callback) => subscribe<TerminalExitEvent>('terminal:exit', callback),
   scanDiskUsage: (path) =>
     ipcRenderer.invoke('tools:disk-usage', path) as Promise<DiskUsageResult>,
-  runTerminalCommand: (cwd, command) =>
-    ipcRenderer.invoke('tools:terminal', cwd, command) as Promise<TerminalResult>,
   updateSettings: (patch: Partial<AppSettings>) =>
     ipcRenderer.invoke('app:settings:update', patch) as Promise<AppSettings>,
   refreshDrives: () => ipcRenderer.invoke('app:drives:refresh') as Promise<DriveInfo[]>,

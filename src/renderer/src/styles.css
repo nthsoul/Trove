@@ -3888,3 +3888,46 @@ body.resizing-terminal {
 .terminal-suggest-hint {
   color: var(--faint);
 }
+
+.terminal-xterm {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 3px 7px 4px;
+  background: var(--canvas);
+}
+
+.terminal-xterm .xterm {
+  height: 100%;
+}
+
+.terminal-xterm .xterm-viewport {
+  background: transparent !important;
+  scrollbar-width: thin;
+}
+
+.terminal-xterm .xterm,
+.terminal-xterm .xterm-viewport,
+.terminal-xterm .xterm-screen {
+  background-color: var(--canvas) !important;
+}
+
+.terminal-xterm .xterm-rows {
+  color: var(--ink);
+}
+
+.terminal-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.terminal-cwd {
+  flex: 1;
+  min-width: 0;
+}
+
+.terminal-actions {
+  flex: 0 0 auto;
+}

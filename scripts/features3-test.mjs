@@ -61,13 +61,14 @@ await page.locator('.usage-actions button[aria-label="关闭"]').click()
 // Terminal
 await page.getByRole('button', { name: '打开终端面板' }).click()
 await page.waitForSelector('.terminal-panel')
-const input = page.locator('.terminal-input')
-await input.fill('Write-Output hello-trove')
-await input.press('Enter')
-await page.waitForFunction(() =>
-  Array.from(document.querySelectorAll('.terminal-line.output')).some((element) =>
-    element.textContent?.includes('hello-trove')
-  )
+await page.locator('.terminal-xterm').click()
+await page.waitForTimeout(1200)
+await page.keyboard.type('Write-Output hello-trove')
+await page.keyboard.press('Enter')
+await page.waitForFunction(
+  () => document.querySelector('.terminal-xterm')?.textContent?.includes('hello-trove'),
+  undefined,
+  { timeout: 15000 }
 )
 assert.match(await page.locator('.terminal-panel').innerText(), /hello-trove/)
 await page.screenshot({ path: join(shots, 'terminal-panel.png') })
