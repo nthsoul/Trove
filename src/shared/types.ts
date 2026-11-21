@@ -14,6 +14,7 @@ export interface AppSettings {
   detailsPane: boolean
   sort: SortState
   pinnedFolders: string[]
+  recentFolders: string[]
   lastPath: string | null
   windowBounds: { width: number; height: number } | null
 }

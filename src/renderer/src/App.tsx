@@ -31,9 +31,11 @@ import { DeleteDialog, NewFolderDialog, RenameDialog } from './components/FileDi
 import { SettingsPanel } from './components/SettingsPanel'
 import { Sidebar } from './components/Sidebar'
 import { StatusBar } from './components/StatusBar'
+import { TabBar } from './components/TabBar'
 import { TitleBar } from './components/TitleBar'
 import { Toast, type ToastMessage } from './components/Toast'
 import {
+  basenamePath,
   cleanError,
   dirnamePath,
   knownTotal,
@@ -49,23 +51,40 @@ const DEFAULT_SETTINGS: AppSettings = {
   detailsPane: true,
   sort: { key: 'name', direction: 'asc' },
   pinnedFolders: [],
+  recentFolders: [],
   lastPath: null,
   windowBounds: null
 }
 
-type DialogState =
-  | { kind: 'rename'; entry: FsEntry }
-  | { kind: 'mkdir' }
-  | { kind: 'delete'; entries: FsEntry[] }
-
-type HistoryMode = 'init' | 'push' | 'replace' | 'none'
+interface ExplorerTab {
+  id: string
+  title: string
+  path: string
+  listing: DirListing | null
+  pendingPath: string | null
+  error: string | null
+  errorPath: string | null
+  loading: boolean
+  history: string[]
+  historyIndex: number
+  selection: Set<string>
+  anchorPath: string | null
+  query: string
+}
 
 interface LoadOptions {
-  historyMode?: HistoryMode
+  historyMode?: 'init' | 'push' | 'replace' | 'none'
   historyIndex?: number
   selectPaths?: string[]
   keepQuery?: boolean
 }
+
+type TabPatch = Partial<ExplorerTab> | ((tab: ExplorerTab) => Partial<ExplorerTab>)
+
+type DialogState =
+  | { kind: 'rename'; entry: FsEntry; tabId: string }
+  | { kind: 'mkdir'; tabId: string }
+  | { kind: 'delete'; entries: FsEntry[]; tabId: string }
 
 interface ContextState {
   x: number
@@ -73,24 +92,37 @@ interface ContextState {
   entry: FsEntry | null
 }
 
+const EMPTY_SELECTION = new Set<string>()
 const LIGHT_BG = '#f7f6f2'
 const DARK_BG = '#191b17'
+
+let tabCounter = 0
+
+function createTab(path = ''): ExplorerTab {
+  return {
+    id: `tab-${Date.now().toString(36)}-${(tabCounter += 1)}`,
+    title: path ? basenamePath(path) || path : '新标签页',
+    path,
+    listing: null,
+    pendingPath: path || null,
+    error: null,
+    errorPath: null,
+    loading: Boolean(path),
+    history: path ? [path] : [],
+    historyIndex: path ? 0 : -1,
+    selection: new Set(),
+    anchorPath: null,
+    query: ''
+  }
+}
 
 export default function App() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const [quickAccess, setQuickAccess] = useState<QuickAccessItem[]>([])
   const [drives, setDrives] = useState<DriveInfo[]>([])
   const [version, setVersion] = useState('1.0.0')
-  const [listing, setListing] = useState<DirListing | null>(null)
-  const [pendingPath, setPendingPath] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [errorPath, setErrorPath] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [history, setHistory] = useState<string[]>([])
-  const [historyIndex, setHistoryIndex] = useState(-1)
-  const [selection, setSelection] = useState<Set<string>>(() => new Set())
-  const [anchorPath, setAnchorPath] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
+  const [tabs, setTabs] = useState<ExplorerTab[]>(() => [createTab()])
+  const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0].id)
   const [sizes, setSizes] = useState<Record<string, FolderSizeInfo>>({})
   const [windowState, setWindowState] = useState<WindowStateInfo>({
     isPinned: false,
@@ -106,10 +138,13 @@ export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [addressToken, setAddressToken] = useState(0)
 
-  const sequenceRef = useRef(0)
-  const historyRef = useRef<string[]>([])
-  const historyIndexRef = useRef(-1)
+  const activeTabIdRef = useRef(activeTabId)
+  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0]
+  activeTabIdRef.current = activeTab.id
+  const firstTabIdRef = useRef(tabs[0].id)
+  const sequenceRef = useRef<Map<string, number>>(new Map())
   const requestedSizes = useRef<Set<string>>(new Set())
+  const recentRef = useRef<string[]>([])
   const searchRef = useRef<HTMLInputElement>(null)
   const toastCounter = useRef(0)
 
@@ -120,20 +155,31 @@ export default function App() {
 
   const dismissToast = useCallback(() => setToast(null), [])
 
+  const patchTab = useCallback((tabId: string, patch: TabPatch): void => {
+    setTabs((previous) =>
+      previous.map((tab) => {
+        if (tab.id !== tabId) return tab
+        return { ...tab, ...(typeof patch === 'function' ? patch(tab) : patch) }
+      })
+    )
+  }, [])
+
   const loadPath = useCallback(
-    async (target: string, options: LoadOptions = {}): Promise<void> => {
-      if (!target) return
-      const sequence = ++sequenceRef.current
-      setPendingPath(target)
-      setLoading(true)
-      setError(null)
-      setErrorPath(null)
+    async (tabId: string, target: string, options: LoadOptions = {}): Promise<void> => {
+      if (!tabId || !target) return
+      const sequence = (sequenceRef.current.get(tabId) ?? 0) + 1
+      sequenceRef.current.set(tabId, sequence)
+      patchTab(tabId, {
+        pendingPath: target,
+        loading: true,
+        error: null,
+        errorPath: null,
+        title: basenamePath(target) || '新标签页'
+      })
+
       try {
         const result = await window.trove.listDirectory(target)
-        if (sequence !== sequenceRef.current) return
-        setListing(result)
-        setPendingPath(null)
-        if (!options.keepQuery) setQuery('')
+        if (sequenceRef.current.get(tabId) !== sequence) return
 
         let selected = new Set<string>()
         if (options.selectPaths && options.selectPaths.length > 0) {
@@ -143,59 +189,82 @@ export default function App() {
               .filter((entry) => wanted.has(entry.path.toLowerCase()))
               .map((entry) => entry.path)
           )
-          const first = [...selected][0] ?? null
-          setAnchorPath(first)
-        } else {
-          setAnchorPath(null)
         }
-        setSelection(selected)
-
+        const anchor = [...selected][0] ?? null
         const mode = options.historyMode ?? 'push'
-        let nextHistory = historyRef.current
-        let nextIndex = historyIndexRef.current
-        if (mode === 'init') {
-          nextHistory = [result.path]
-          nextIndex = 0
-        } else if (mode === 'push') {
-          const trimmed = nextHistory.slice(0, nextIndex + 1)
-          if (trimmed[trimmed.length - 1] !== result.path) trimmed.push(result.path)
-          nextHistory = trimmed
-          nextIndex = trimmed.length - 1
-        } else if (mode === 'replace') {
-          const copy = [...nextHistory]
-          if (nextIndex < 0) {
-            copy.push(result.path)
-            nextIndex = copy.length - 1
-          } else {
-            copy[nextIndex] = result.path
-          }
-          nextHistory = copy
-        } else if (typeof options.historyIndex === 'number') {
-          nextIndex = options.historyIndex
-        }
 
-        historyRef.current = nextHistory
-        historyIndexRef.current = nextIndex
-        setHistory([...nextHistory])
-        setHistoryIndex(nextIndex)
+        setTabs((previous) =>
+          previous.map((tab) => {
+            if (tab.id !== tabId) return tab
+            let nextHistory = tab.history
+            let nextIndex = tab.historyIndex
+            if (mode === 'init') {
+              nextHistory = [result.path]
+              nextIndex = 0
+            } else if (mode === 'push') {
+              const trimmed = nextHistory.slice(0, nextIndex + 1)
+              if (trimmed[trimmed.length - 1] !== result.path) trimmed.push(result.path)
+              nextHistory = trimmed
+              nextIndex = trimmed.length - 1
+            } else if (mode === 'replace') {
+              const copy = [...nextHistory]
+              if (nextIndex < 0) {
+                copy.push(result.path)
+                nextIndex = copy.length - 1
+              } else {
+                copy[nextIndex] = result.path
+              }
+              nextHistory = copy
+            } else if (typeof options.historyIndex === 'number') {
+              nextIndex = options.historyIndex
+            }
 
-        const title = `Trove — ${result.name || result.path}`
-        document.title = title
-        void window.trove.setWindowTitle(title)
-        void window.trove.updateSettings({ lastPath: result.path })
+            return {
+              ...tab,
+              listing: result,
+              path: result.path,
+              pendingPath: null,
+              error: null,
+              errorPath: null,
+              loading: false,
+              selection: selected,
+              anchorPath: anchor,
+              query: options.keepQuery ? tab.query : '',
+              history: nextHistory,
+              historyIndex: nextIndex,
+              title: result.name || result.path
+            }
+          })
+        )
+
+        const recent = [
+          result.path,
+          ...recentRef.current.filter((path) => !samePath(path, result.path))
+        ].slice(0, 10)
+        recentRef.current = recent
+        void window.trove.updateSettings({ lastPath: result.path, recentFolders: recent })
       } catch (loadError) {
-        if (sequence !== sequenceRef.current) return
-        setListing(null)
-        setSelection(new Set())
-        setAnchorPath(null)
-        setError(cleanError(loadError))
-        setErrorPath(target)
-        setPendingPath(null)
-      } finally {
-        if (sequence === sequenceRef.current) setLoading(false)
+        if (sequenceRef.current.get(tabId) !== sequence) return
+        setTabs((previous) =>
+          previous.map((tab) => {
+            if (tab.id !== tabId) return tab
+            return {
+              ...tab,
+              listing: null,
+              path: target,
+              pendingPath: null,
+              loading: false,
+              error: cleanError(loadError),
+              errorPath: target,
+              selection: new Set(),
+              anchorPath: null,
+              title: basenamePath(target) || target
+            }
+          })
+        )
       }
     },
-    []
+    [patchTab]
   )
 
   useEffect(() => {
@@ -205,17 +274,40 @@ export default function App() {
       .then((boot) => {
         if (!alive) return
         setSettings(boot.settings)
+        recentRef.current = boot.settings.recentFolders
         setQuickAccess(boot.quickAccess)
         setDrives(boot.drives)
         setVersion(boot.version)
         setWindowState(boot.window)
-        void loadPath(boot.startPath, { historyMode: 'init' })
+        setTabs((previous) =>
+          previous.map((tab) =>
+            tab.id === firstTabIdRef.current
+              ? {
+                  ...tab,
+                  path: boot.startPath,
+                  pendingPath: boot.startPath,
+                  loading: true,
+                  title: basenamePath(boot.startPath) || boot.startPath
+                }
+              : tab
+          )
+        )
+        void loadPath(firstTabIdRef.current, boot.startPath, { historyMode: 'init' })
       })
       .catch((bootError) => {
         if (!alive) return
-        setError(cleanError(bootError))
-        setErrorPath('')
-        setLoading(false)
+        setTabs((previous) =>
+          previous.map((tab) =>
+            tab.id === firstTabIdRef.current
+              ? {
+                  ...tab,
+                  loading: false,
+                  error: cleanError(bootError),
+                  errorPath: ''
+                }
+              : tab
+          )
+        )
       })
     return () => {
       alive = false
@@ -236,7 +328,10 @@ export default function App() {
   useEffect(() => window.trove.onWindowState(setWindowState), [])
 
   useEffect(() => {
-    return window.trove.onSettingsChanged((next) => setSettings(next))
+    return window.trove.onSettingsChanged((next) => {
+      setSettings(next)
+      recentRef.current = next.recentFolders
+    })
   }, [])
 
   useEffect(() => {
@@ -265,8 +360,34 @@ export default function App() {
     })
   }, [effectiveDark])
 
+  useEffect(() => {
+    const title = `Trove — ${activeTab.title || '新标签页'}`
+    document.title = title
+    void window.trove.setWindowTitle(title)
+  }, [activeTab.id, activeTab.title])
+
+  useEffect(() => {
+    if (activeTab.path) void window.trove.updateSettings({ lastPath: activeTab.path })
+  }, [activeTab.id])
+
+  const listing = activeTab.listing
+  const pendingPath = activeTab.pendingPath
+  const error = activeTab.error
+  const errorPath = activeTab.errorPath
+  const loading = activeTab.loading
+  const selection = activeTab.selection ?? EMPTY_SELECTION
+  const anchorPath = activeTab.anchorPath
+  const query = activeTab.query
+  const history = activeTab.history
+  const historyIndex = activeTab.historyIndex
   const displayPath = pendingPath ?? listing?.path ?? errorPath ?? ''
-  const currentPath = displayPath
+  const currentPath = displayPath || activeTab.path
+
+  const homePath =
+    quickAccess.find((item) => item.id === 'home')?.path ??
+    quickAccess[0]?.path ??
+    drives[0]?.path ??
+    'C:\\'
 
   const displayEntries = useMemo(() => {
     const source = listing?.entries ?? []
@@ -296,27 +417,28 @@ export default function App() {
     [displayEntries, sizes]
   )
 
-  const homePath =
-    quickAccess.find((item) => item.id === 'home')?.path ??
-    quickAccess[0]?.path ??
-    drives[0]?.path ??
-    ''
+  const activateTab = useCallback((id: string): void => {
+    if (!id) return
+    activeTabIdRef.current = id
+    setActiveTabId(id)
+    setContextMenu(null)
+  }, [])
 
   const navigate = useCallback(
     (target: string): void => {
       if (!target) return
-      void loadPath(target, { historyMode: 'push' })
+      void loadPath(activeTab.id, target, { historyMode: 'push' })
     },
-    [loadPath]
+    [activeTab.id, loadPath]
   )
 
   const goHistory = useCallback(
     (nextIndex: number): void => {
-      const target = historyRef.current[nextIndex]
+      const target = activeTab.history[nextIndex]
       if (!target) return
-      void loadPath(target, { historyMode: 'none', historyIndex: nextIndex })
+      void loadPath(activeTab.id, target, { historyMode: 'none', historyIndex: nextIndex })
     },
-    [loadPath]
+    [activeTab.history, activeTab.id, loadPath]
   )
 
   const goUp = useCallback((): void => {
@@ -328,6 +450,78 @@ export default function App() {
   const goHome = useCallback((): void => {
     if (homePath) navigate(homePath)
   }, [homePath, navigate])
+
+  const openNewTab = useCallback(
+    (target?: string): void => {
+      const path =
+        target || activeTab.listing?.path || activeTab.path || homePath || 'C:\\'
+      const tab = createTab(path)
+      setTabs((previous) => {
+        const index = previous.findIndex((item) => item.id === activeTab.id)
+        const next = [...previous]
+        next.splice(index >= 0 ? index + 1 : next.length, 0, tab)
+        return next
+      })
+      activeTabIdRef.current = tab.id
+      setActiveTabId(tab.id)
+      setContextMenu(null)
+      void loadPath(tab.id, path, { historyMode: 'init' })
+    },
+    [activeTab, homePath, loadPath]
+  )
+
+  const duplicateTab = useCallback(
+    (tabId: string): void => {
+      const tab = tabs.find((item) => item.id === tabId)
+      if (!tab) return
+      openNewTab(tab.listing?.path ?? tab.path)
+    },
+    [openNewTab, tabs]
+  )
+
+  const closeTab = useCallback(
+    (tabId: string): void => {
+      const index = tabs.findIndex((tab) => tab.id === tabId)
+      if (index < 0) return
+      if (tabs.length <= 1) {
+        void window.trove.closeWindow()
+        return
+      }
+      const next = tabs.filter((tab) => tab.id !== tabId)
+      setTabs(next)
+      if (activeTabId === tabId) {
+        const candidate = next[Math.min(index, next.length - 1)]
+        if (candidate) {
+          activeTabIdRef.current = candidate.id
+          setActiveTabId(candidate.id)
+        }
+      }
+      setContextMenu(null)
+    },
+    [activeTabId, tabs]
+  )
+
+  const closeOtherTabs = useCallback(
+    (tabId: string): void => {
+      const tab = tabs.find((item) => item.id === tabId)
+      if (!tab) return
+      setTabs([tab])
+      activeTabIdRef.current = tab.id
+      setActiveTabId(tab.id)
+      setContextMenu(null)
+    },
+    [tabs]
+  )
+
+  const cycleTab = useCallback(
+    (direction: number): void => {
+      if (tabs.length < 2) return
+      const index = tabs.findIndex((tab) => tab.id === activeTabId)
+      const next = (index + direction + tabs.length) % tabs.length
+      activateTab(tabs[next].id)
+    },
+    [activateTab, activeTabId, tabs]
+  )
 
   const requestSize = useCallback((path: string): void => {
     if (!path || requestedSizes.current.has(path)) return
@@ -369,7 +563,8 @@ export default function App() {
         ...previous,
         ...patch,
         sort: patch.sort ?? previous.sort,
-        pinnedFolders: patch.pinnedFolders ?? previous.pinnedFolders
+        pinnedFolders: patch.pinnedFolders ?? previous.pinnedFolders,
+        recentFolders: patch.recentFolders ?? previous.recentFolders
       }))
       void window.trove.updateSettings(patch).then(setSettings).catch((updateError) => {
         showToast(cleanError(updateError), 'error')
@@ -378,23 +573,45 @@ export default function App() {
     [showToast]
   )
 
+  const updateActiveTab = useCallback(
+    (patch: TabPatch): void => {
+      patchTab(activeTabIdRef.current, patch)
+    },
+    [patchTab]
+  )
+
+  const setSelection = useCallback(
+    (next: Set<string> | ((previous: Set<string>) => Set<string>)): void => {
+      updateActiveTab((tab) => ({
+        selection: typeof next === 'function' ? next(tab.selection) : next
+      }))
+    },
+    [updateActiveTab]
+  )
+
+  const setAnchorPath = useCallback(
+    (next: string | null): void => {
+      updateActiveTab({ anchorPath: next })
+    },
+    [updateActiveTab]
+  )
+
   const refresh = useCallback(
     async (clearSizes = true): Promise<void> => {
-      const target = listing?.path ?? displayPath
+      const tab = activeTab
+      const target = tab.listing?.path ?? tab.path
       if (!target) return
       if (clearSizes) {
         await window.trove.clearFolderSizeCache()
-        requestedSizes.current.clear()
-        setSizes({})
+        for (const entry of tab.listing?.entries ?? []) requestedSizes.current.delete(entry.path)
       }
-      const keepSelection = [...selection]
-      await loadPath(target, {
+      await loadPath(tab.id, target, {
         historyMode: 'none',
-        selectPaths: keepSelection,
+        selectPaths: [...tab.selection],
         keepQuery: true
       })
     },
-    [displayPath, listing?.path, loadPath, selection]
+    [activeTab, loadPath]
   )
 
   const handleSelect = useCallback(
@@ -427,7 +644,7 @@ export default function App() {
       }
       setAnchorPath(entry.path)
     },
-    [anchorPath, displayEntries]
+    [anchorPath, displayEntries, setAnchorPath, setSelection]
   )
 
   const handleKeyboardSelect = useCallback(
@@ -442,12 +659,12 @@ export default function App() {
   const selectAll = useCallback((): void => {
     setSelection(new Set(displayEntries.map((entry) => entry.path)))
     setAnchorPath(displayEntries[0]?.path ?? null)
-  }, [displayEntries])
+  }, [displayEntries, setAnchorPath, setSelection])
 
   const clearSelection = useCallback((): void => {
     setSelection(new Set())
     setAnchorPath(null)
-  }, [])
+  }, [setAnchorPath, setSelection])
 
   const openEntry = useCallback(
     async (entry: FsEntry): Promise<void> => {
@@ -509,13 +726,16 @@ export default function App() {
 
   const openRenameDialog = useCallback((): void => {
     if (selectedEntries.length !== 1) return
-    setDialog({ kind: 'rename', entry: selectedEntries[0] })
-  }, [selectedEntries])
+    setDialog({ kind: 'rename', entry: selectedEntries[0], tabId: activeTab.id })
+  }, [activeTab.id, selectedEntries])
 
   const openDeleteDialog = useCallback((): void => {
     if (selectedEntries.length === 0) return
-    setDialog({ kind: 'delete', entries: selectedEntries })
-  }, [selectedEntries])
+    setDialog({ kind: 'delete', entries: selectedEntries, tabId: activeTab.id })
+  }, [activeTab.id, selectedEntries])
+
+  const dialogTab = dialog ? tabs.find((tab) => tab.id === dialog.tabId) ?? activeTab : null
+  const dialogBasePath = dialogTab?.listing?.path ?? dialogTab?.path ?? ''
 
   const submitRename = useCallback(
     async (name: string): Promise<string | null> => {
@@ -527,31 +747,31 @@ export default function App() {
       if (!result.ok) return result.error ?? '无法重命名。'
       setDialog(null)
       const newPath = result.path ?? dialog.entry.path
-      await loadPath(listing?.path ?? displayPath, {
+      await loadPath(dialog.tabId, dialogBasePath, {
         historyMode: 'none',
         selectPaths: [newPath]
       })
       showToast('已重命名')
       return null
     },
-    [dialog, displayPath, listing?.path, loadPath, showToast]
+    [dialog, dialogBasePath, loadPath, showToast]
   )
 
   const submitNewFolder = useCallback(
     async (name: string): Promise<string | null> => {
-      const parent = listing?.path ?? displayPath
-      if (!parent) return '当前位置不可用。'
-      const result = await window.trove.makeFolder({ parent, name })
+      if (!dialog || dialog.kind !== 'mkdir') return null
+      if (!dialogBasePath) return '当前位置不可用。'
+      const result = await window.trove.makeFolder({ parent: dialogBasePath, name })
       if (!result.ok) return result.error ?? '无法创建文件夹。'
       setDialog(null)
-      await loadPath(parent, {
+      await loadPath(dialog.tabId, dialogBasePath, {
         historyMode: 'none',
         selectPaths: result.path ? [result.path] : []
       })
       showToast('已创建文件夹')
       return null
     },
-    [displayPath, listing?.path, loadPath, showToast]
+    [dialog, dialogBasePath, loadPath, showToast]
   )
 
   const submitDelete = useCallback(async (): Promise<string | null> => {
@@ -559,26 +779,26 @@ export default function App() {
     const result = await window.trove.trashPaths(dialog.entries.map((entry) => entry.path))
     if (!result.ok) return result.error ?? '无法删除。'
     setDialog(null)
-    await loadPath(listing?.path ?? displayPath, {
+    await loadPath(dialog.tabId, dialogBasePath, {
       historyMode: 'none',
       selectPaths: []
     })
     showToast('已移至回收站')
     return null
-  }, [dialog, displayPath, listing?.path, loadPath, showToast])
+  }, [dialog, dialogBasePath, loadPath, showToast])
 
   const submitForceDelete = useCallback(async (): Promise<string | null> => {
     if (!dialog || dialog.kind !== 'delete') return null
     const result = await window.trove.deletePaths(dialog.entries.map((entry) => entry.path))
     if (!result.ok) return result.error ?? '无法删除。'
     setDialog(null)
-    await loadPath(listing?.path ?? displayPath, {
+    await loadPath(dialog.tabId, dialogBasePath, {
       historyMode: 'none',
       selectPaths: []
     })
     showToast('已永久删除')
     return null
-  }, [dialog, displayPath, listing?.path, loadPath, showToast])
+  }, [dialog, dialogBasePath, loadPath, showToast])
 
   const handleContextMenu = useCallback(
     (event: ReactMouseEvent, entry: FsEntry | null): void => {
@@ -595,7 +815,7 @@ export default function App() {
         setContextMenu({ x: event.clientX, y: event.clientY, entry: null })
       }
     },
-    [selection]
+    [selection, setAnchorPath, setSelection]
   )
 
   useEffect(() => {
@@ -609,9 +829,40 @@ export default function App() {
 
       if (dialog || settingsOpen || contextMenu) return
 
+      if (mod && event.key.toLowerCase() === 't') {
+        event.preventDefault()
+        openNewTab()
+        return
+      }
+      if (mod && event.key.toLowerCase() === 'w') {
+        event.preventDefault()
+        closeTab(activeTab.id)
+        return
+      }
+      if (mod && event.key === 'Tab') {
+        event.preventDefault()
+        cycleTab(event.shiftKey ? -1 : 1)
+        return
+      }
+      if (mod && event.key === 'PageDown') {
+        event.preventDefault()
+        cycleTab(1)
+        return
+      }
+      if (mod && event.key === 'PageUp') {
+        event.preventDefault()
+        cycleTab(-1)
+        return
+      }
+      if (mod && !event.shiftKey && /^[1-9]$/.test(event.key)) {
+        event.preventDefault()
+        const index = event.key === '9' ? tabs.length - 1 : Number(event.key) - 1
+        if (tabs[index]) activateTab(tabs[index].id)
+        return
+      }
       if (mod && event.shiftKey && event.key.toLowerCase() === 'n') {
         event.preventDefault()
-        setDialog({ kind: 'mkdir' })
+        setDialog({ kind: 'mkdir', tabId: activeTab.id })
         return
       }
       if (mod && event.shiftKey && event.key.toLowerCase() === 'p') {
@@ -622,11 +873,6 @@ export default function App() {
       if (mod && !event.shiftKey && event.key.toLowerCase() === 'n') {
         event.preventDefault()
         newWindow()
-        return
-      }
-      if (mod && event.key.toLowerCase() === 'w') {
-        event.preventDefault()
-        void window.trove.closeWindow()
         return
       }
       if (mod && event.key.toLowerCase() === 'l') {
@@ -677,20 +923,26 @@ export default function App() {
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [
+    activateTab,
+    activeTab.id,
     clearSelection,
+    closeTab,
     contextMenu,
     copyPath,
+    cycleTab,
     dialog,
     goHistory,
     history.length,
     historyIndex,
     newWindow,
     openDeleteDialog,
+    openNewTab,
     openRenameDialog,
     refresh,
     selectAll,
     selectedEntries,
     settingsOpen,
+    tabs,
     toggleWindowPin
   ])
 
@@ -701,9 +953,10 @@ export default function App() {
     : []
   const menuSingle = menuTargets.length === 1 ? menuTargets[0] : null
   const menuEntry = menuSingle ?? menuTargets[0] ?? null
-  const menuPinned =
+  const menuPinned = Boolean(
     menuSingle?.isDirectory &&
-    settings.pinnedFolders.some((item) => samePath(item, menuSingle.path))
+      settings.pinnedFolders.some((item) => samePath(item, menuSingle.path))
+  )
 
   const contextItems: MenuEntry[] = []
   if (contextMenu?.entry && menuTargets.length > 0) {
@@ -715,20 +968,26 @@ export default function App() {
       onSelect: () => openTargets(menuTargets)
     })
     if (menuSingle?.isDirectory) {
-      contextItems.push({
-        id: 'open-window',
-        label: '在新窗口中打开',
-        icon: SquarePlus,
-        onSelect: () => void window.trove.newWindow(menuSingle.path)
-      })
-    }
-    if (menuSingle?.isDirectory) {
-      contextItems.push({
-        id: 'pin',
-        label: menuPinned ? '取消固定到边栏' : '固定到边栏',
-        icon: menuPinned ? PinOff : Pin,
-        onSelect: () => togglePinned(menuSingle.path)
-      })
+      contextItems.push(
+        {
+          id: 'open-tab',
+          label: '在新标签页中打开',
+          icon: SquarePlus,
+          onSelect: () => openNewTab(menuSingle.path)
+        },
+        {
+          id: 'open-window',
+          label: '在新窗口中打开',
+          icon: SquarePlus,
+          onSelect: () => void window.trove.newWindow(menuSingle.path)
+        },
+        {
+          id: 'pin',
+          label: menuPinned ? '取消固定到边栏' : '固定到边栏',
+          icon: menuPinned ? PinOff : Pin,
+          onSelect: () => togglePinned(menuSingle.path)
+        }
+      )
     }
     contextItems.push(
       { separator: true },
@@ -737,8 +996,7 @@ export default function App() {
         label: '复制路径',
         icon: Copy,
         shortcut: 'Ctrl ⇧ C',
-        onSelect: () =>
-          copyPath(menuTargets.map((target) => target.path).join('\r\n'))
+        onSelect: () => copyPath(menuTargets.map((target) => target.path).join('\r\n'))
       },
       {
         id: 'reveal',
@@ -756,7 +1014,7 @@ export default function App() {
           label: '重命名',
           icon: Pencil,
           shortcut: 'F2',
-          onSelect: () => setDialog({ kind: 'rename', entry: menuSingle })
+          onSelect: () => setDialog({ kind: 'rename', entry: menuSingle, tabId: activeTab.id })
         }
       )
     }
@@ -768,7 +1026,8 @@ export default function App() {
         icon: Trash2,
         shortcut: 'Delete',
         danger: true,
-        onSelect: () => setDialog({ kind: 'delete', entries: menuTargets })
+        onSelect: () =>
+          setDialog({ kind: 'delete', entries: menuTargets, tabId: activeTab.id })
       }
     )
     if (menuSingle) {
@@ -786,11 +1045,18 @@ export default function App() {
   } else {
     contextItems.push(
       {
+        id: 'new-tab',
+        label: '新建标签页',
+        icon: SquarePlus,
+        shortcut: 'Ctrl T',
+        onSelect: () => openNewTab()
+      },
+      {
         id: 'new-folder',
         label: '新建文件夹',
         icon: FolderPlus,
         shortcut: 'Ctrl ⇧ N',
-        onSelect: () => setDialog({ kind: 'mkdir' })
+        onSelect: () => setDialog({ kind: 'mkdir', tabId: activeTab.id })
       },
       {
         id: 'refresh',
@@ -838,10 +1104,35 @@ export default function App() {
         onHome={goHome}
       />
 
+      <TabBar
+        tabs={tabs.map((tab) => ({
+          id: tab.id,
+          title: tab.title,
+          path: tab.path,
+          loading: tab.loading,
+          error: tab.error
+        }))}
+        activeId={activeTab.id}
+        quickAccess={quickAccess}
+        pinnedFolders={settings.pinnedFolders}
+        recentFolders={settings.recentFolders}
+        drives={drives}
+        currentPath={currentPath}
+        onActivate={activateTab}
+        onClose={closeTab}
+        onNewTab={() => openNewTab()}
+        onNavigate={navigate}
+        onOpenNewTab={openNewTab}
+        onOpenNewWindow={(path) => void window.trove.newWindow(path)}
+        onDuplicate={duplicateTab}
+        onCloseOthers={closeOtherTabs}
+      />
+
       <div className="workspace">
         <Sidebar
           quickAccess={quickAccess}
           pinnedFolders={settings.pinnedFolders}
+          recentFolders={settings.recentFolders}
           drives={drives}
           currentPath={currentPath}
           onNavigate={navigate}
@@ -869,8 +1160,9 @@ export default function App() {
             onNavigate={navigate}
             onRefresh={() => void refresh(true)}
             onQueryChange={(next) => {
-              setQuery(next)
-              clearSelection()
+              updateActiveTab({ query: next })
+              setSelection(new Set())
+              setAnchorPath(null)
             }}
             onViewChange={(view) => updateSettings({ view })}
             onToggleDetails={() => updateSettings({ detailsPane: !settings.detailsPane })}
@@ -899,14 +1191,16 @@ export default function App() {
               onContextMenu={handleContextMenu}
               onRequestSize={requestSize}
               onSort={(key) => updateSettings({ sort: nextSort(settings.sort, key) })}
-              onRetry={() => void loadPath(errorPath ?? displayPath, { historyMode: 'none' })}
+              onRetry={() =>
+                void loadPath(activeTab.id, errorPath ?? displayPath, { historyMode: 'none' })
+              }
               onGoHome={goHome}
               onGoUp={goUp}
               onClearSearch={() => {
-                setQuery('')
+                updateActiveTab({ query: '' })
                 searchRef.current?.focus()
               }}
-              onNewFolder={() => setDialog({ kind: 'mkdir' })}
+              onNewFolder={() => setDialog({ kind: 'mkdir', tabId: activeTab.id })}
               onRename={openRenameDialog}
               onDelete={openDeleteDialog}
               onCopyPath={() => copyPath(selectedEntries.map((entry) => entry.path).join('\r\n'))}
@@ -969,7 +1263,7 @@ export default function App() {
 
       {dialog?.kind === 'mkdir' ? (
         <NewFolderDialog
-          parent={listing?.path ?? displayPath}
+          parent={dialogBasePath}
           onCancel={() => setDialog(null)}
           onSubmit={submitNewFolder}
         />

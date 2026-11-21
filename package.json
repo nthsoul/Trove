@@ -1,7 +1,7 @@
 {
   "name": "trove-file-browser",
   "productName": "Trove",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Trove — 一个安静、精致的 Windows 文件浏览器",
   "main": "./out/main/index.js",
   "author": "Trove",
@@ -16,6 +16,7 @@
     "dist": "npm run build && electron-builder --win",
     "dist:dir": "npm run build && electron-builder --win --dir",
     "e2e": "node scripts/e2e.mjs",
+    "tabs": "node scripts/tabs-test.mjs",
     "shots": "node scripts/screenshot.mjs"
   },
   "dependencies": {

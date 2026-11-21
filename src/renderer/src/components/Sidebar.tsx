@@ -1,33 +1,18 @@
 import {
-  Download,
-  FileText,
-  Folder,
+  Clock3,
   HardDrive,
-  Home,
-  Image as ImageIcon,
-  Monitor,
-  Music,
   Pin,
   PinOff,
-  RefreshCw,
-  Video
+  RefreshCw
 } from 'lucide-react'
 import type { DriveInfo, QuickAccessItem } from '../../../shared/types'
 import { basenamePath, driveUsage, formatBytes, isInside, samePath } from '../lib/format'
-
-const QUICK_ICONS: Record<string, typeof Home> = {
-  home: Home,
-  desktop: Monitor,
-  documents: FileText,
-  downloads: Download,
-  pictures: ImageIcon,
-  music: Music,
-  videos: Video
-}
+import { quickAccessIcon } from '../lib/quick-access'
 
 interface SidebarProps {
   quickAccess: QuickAccessItem[]
   pinnedFolders: string[]
+  recentFolders: string[]
   drives: DriveInfo[]
   currentPath: string
   onNavigate: (path: string) => void
@@ -38,12 +23,24 @@ interface SidebarProps {
 export function Sidebar({
   quickAccess,
   pinnedFolders,
+  recentFolders,
   drives,
   currentPath,
   onNavigate,
   onUnpin,
   onRefreshDrives
 }: SidebarProps) {
+  const excluded = new Set(
+    [...pinnedFolders, ...quickAccess.map((item) => item.path)].map((path) => path.toLowerCase())
+  )
+  const recent = recentFolders
+    .filter(
+      (path) =>
+        !excluded.has(path.toLowerCase()) &&
+        !samePath(path, currentPath)
+    )
+    .slice(0, 6)
+
   return (
     <aside className="sidebar">
       <div className="sidebar-scroll">
@@ -87,7 +84,7 @@ export function Sidebar({
           </div>
           <div className="side-list">
             {quickAccess.map((item) => {
-              const Icon = QUICK_ICONS[item.id] ?? Folder
+              const Icon = quickAccessIcon(item.id)
               const active = samePath(currentPath, item.path)
               return (
                 <button
@@ -103,6 +100,27 @@ export function Sidebar({
             })}
           </div>
         </section>
+
+        {recent.length > 0 ? (
+          <section className="side-section">
+            <div className="side-title">
+              <span>最近</span>
+            </div>
+            <div className="side-list">
+              {recent.map((path) => (
+                <button
+                  key={path}
+                  className={`side-item ${samePath(currentPath, path) ? 'active' : ''}`}
+                  onClick={() => onNavigate(path)}
+                  title={path}
+                >
+                  <Clock3 size={14.5} strokeWidth={1.6} className="side-icon" />
+                  <span className="side-label">{basenamePath(path)}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <section className="side-section drives-section">
           <div className="side-title">

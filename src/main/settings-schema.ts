@@ -6,6 +6,7 @@ const defaultSettings: AppSettings = {
   detailsPane: true,
   sort: { key: 'name', direction: 'asc' },
   pinnedFolders: [],
+  recentFolders: [],
   lastPath: null,
   windowBounds: null
 }
@@ -42,6 +43,15 @@ export function normalizeSettings(value: unknown): AppSettings {
             )
           )
         ).slice(0, 30)
+      : [],
+    recentFolders: Array.isArray(input.recentFolders)
+      ? Array.from(
+          new Set(
+            input.recentFolders.filter(
+              (item): item is string => typeof item === 'string' && item.length > 0
+            )
+          )
+        ).slice(0, 12)
       : [],
     lastPath: typeof input.lastPath === 'string' ? input.lastPath : null,
     windowBounds:
