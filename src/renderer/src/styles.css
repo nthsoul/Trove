@@ -4242,3 +4242,18 @@ body.resizing-terminal {
   width: 82px;
   text-align: right;
 }
+
+.terminal-dock {
+  display: none;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.terminal-dock.open {
+  display: flex;
+  flex-direction: column;
+}
+
+.terminal-panel-hidden {
+  display: none !important;
+}

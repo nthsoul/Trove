@@ -191,7 +191,8 @@ export default function App() {
   const [splitPath, setSplitPath] = useState('')
   const [splitRatio, setSplitRatio] = useState(0.5)
   const [splitRefresh, setSplitRefresh] = useState(0)
-  const [terminalOpen, setTerminalOpen] = useState(false)
+  const [terminalTabs, setTerminalTabs] = useState<Set<string>>(() => new Set())
+  const terminalOpen = terminalTabs.has(activeTabId)
   const [usageOpen, setUsageOpen] = useState(false)
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const [clipboardState, setClipboardState] = useState<{
@@ -592,6 +593,12 @@ export default function App() {
       }
       const next = tabs.filter((tab) => tab.id !== tabId)
       setTabs(next)
+      setTerminalTabs((previous) => {
+        if (!previous.has(tabId)) return previous
+        const updated = new Set(previous)
+        updated.delete(tabId)
+        return updated
+      })
       if (activeTabId === tabId) {
         const candidate = next[Math.min(index, next.length - 1)]
         if (candidate) {
@@ -609,6 +616,10 @@ export default function App() {
       const tab = tabs.find((item) => item.id === tabId)
       if (!tab) return
       setTabs([tab])
+      setTerminalTabs((previous) => {
+        if (!previous.has(tab.id)) return previous
+        return new Set([tab.id])
+      })
       activeTabIdRef.current = tab.id
       setActiveTabId(tab.id)
       setContextMenu(null)
@@ -1539,6 +1550,24 @@ export default function App() {
         }))
     : []
 
+  const toggleTerminal = useCallback((): void => {
+    setTerminalTabs((previous) => {
+      const next = new Set(previous)
+      if (next.has(activeTab.id)) next.delete(activeTab.id)
+      else next.add(activeTab.id)
+      return next
+    })
+  }, [activeTab.id])
+
+  const closeTerminal = useCallback((tabId: string): void => {
+    setTerminalTabs((previous) => {
+      if (!previous.has(tabId)) return previous
+      const next = new Set(previous)
+      next.delete(tabId)
+      return next
+    })
+  }, [])
+
   const toggleSplit = useCallback((): void => {
     if (!splitOpen) {
       setSplitPath(displayPath || currentPath)
@@ -1653,7 +1682,7 @@ export default function App() {
             onToggleHidden={toggleHidden}
             onToggleSplit={toggleSplit}
             onToggleUsage={() => setUsageOpen(true)}
-            onToggleTerminal={() => setTerminalOpen((previous) => !previous)}
+            onToggleTerminal={toggleTerminal}
             onGlobalSearch={() => setGlobalSearchOpen(true)}
           />
 
@@ -1730,11 +1759,19 @@ export default function App() {
             showHidden={settings.showHidden}
           />
 
-          {terminalOpen ? (
-            <TerminalPanel
-              initialCwd={displayPath || currentPath}
-              onClose={() => setTerminalOpen(false)}
-            />
+          {terminalTabs.size > 0 ? (
+            <div className={`terminal-dock ${terminalOpen ? 'open' : ''}`}>
+              {tabs
+                .filter((tab) => terminalTabs.has(tab.id))
+                .map((tab) => (
+                  <TerminalPanel
+                    key={tab.id}
+                    initialCwd={tab.listing?.path ?? tab.path}
+                    hidden={tab.id !== activeTab.id}
+                    onClose={() => closeTerminal(tab.id)}
+                  />
+                ))}
+            </div>
           ) : null}
         </main>
 

@@ -8,6 +8,7 @@ import { ContextMenu, type MenuEntry } from './ContextMenu'
 interface TerminalPanelProps {
   initialCwd: string
   onClose: () => void
+  hidden?: boolean
 }
 
 const TERMINAL_HEIGHT_KEY = 'trove.terminalHeight'
@@ -49,7 +50,7 @@ function terminalTheme(): {
   }
 }
 
-export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
+export function TerminalPanel({ initialCwd, onClose, hidden = false }: TerminalPanelProps) {
   const [height, setHeight] = useState(() => {
     const stored = Number(window.localStorage.getItem(TERMINAL_HEIGHT_KEY))
     return Number.isFinite(stored) && stored >= MIN_TERMINAL_HEIGHT
@@ -59,6 +60,7 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<XTerm | null>(null)
+  const fitRef = useRef<FitAddon | null>(null)
 
   useEffect(() => {
     window.localStorage.setItem(TERMINAL_HEIGHT_KEY, String(height))
@@ -105,6 +107,7 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
     terminal.options.theme = terminalTheme()
     fit.fit()
     termRef.current = terminal
+    fitRef.current = fit
 
     let sessionId: string | null = null
     let disposed = false
@@ -126,7 +129,7 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
     })
 
     const observer = new ResizeObserver(() => {
-      fit.fit()
+      if (host.clientWidth > 0 && host.clientHeight > 0) fit.fit()
     })
     observer.observe(host)
     const themeObserver = new MutationObserver(() => {
@@ -168,8 +171,18 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
       if (sessionId) window.trove.disposeTerminal(sessionId)
       terminal.dispose()
       termRef.current = null
+      fitRef.current = null
     }
   }, [initialCwd])
+
+  useEffect(() => {
+    if (hidden) return
+    const frame = window.requestAnimationFrame(() => {
+      fitRef.current?.fit()
+      termRef.current?.focus()
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [hidden])
 
   const copySelection = (): void => {
     const terminal = termRef.current
@@ -224,7 +237,11 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
     : []
 
   return (
-    <section className="terminal-panel" aria-label="终端" style={{ height, flexBasis: height }}>
+    <section
+      className={`terminal-panel ${hidden ? 'terminal-panel-hidden' : ''}`}
+      aria-label="终端"
+      style={{ height, flexBasis: height }}
+    >
       <div className="terminal-resizer" onPointerDown={startResize} title="拖动调整终端高度" />
       <div className="terminal-head">
         <div className="terminal-title">
