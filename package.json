@@ -1,7 +1,7 @@
 {
   "name": "trove-file-browser",
   "productName": "Trove",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Trove — 一个安静、精致的 Windows 文件浏览器",
   "main": "./out/main/index.js",
   "author": "Trove",
@@ -15,6 +15,8 @@
     "start": "electron-vite preview",
     "dist": "npm run build && electron-builder --win",
     "dist:dir": "npm run build && electron-builder --win --dir",
+    "installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ship.ps1 -BuildOnly",
+    "ship": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ship.ps1",
     "e2e": "node scripts/e2e.mjs",
     "tabs": "node scripts/tabs-test.mjs",
     "features": "node scripts/features-test.mjs",
@@ -67,6 +69,12 @@
     "win": {
       "target": [
         {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "dir",
           "arch": [
             "x64"
@@ -75,6 +83,21 @@
       ],
       "icon": "build/icon.ico",
       "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Trove",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Trove-Setup-${version}-${arch}.exe",
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ],
+      "language": "2052"
     }
   }
 }

@@ -215,11 +215,11 @@ function registerIpc(): void {
     return openFolderWith(target, String(openerId ?? ''))
   })
 
-  ipcMain.handle('shell:native-context-menu', async (_event, target: string) => {
+  ipcMain.handle('shell:native-context-menu', async (event, target: string) => {
     if (typeof target !== 'string' || !target) {
       return { ok: false, error: '路径无效。' }
     }
-    return showNativeContextMenu(target)
+    return showNativeContextMenu(target, BrowserWindow.fromWebContents(event.sender))
   })
 
   ipcMain.handle('fs:trash', async (_event, targets: string[]) => {

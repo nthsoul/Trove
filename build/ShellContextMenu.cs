@@ -24,30 +24,34 @@ internal static class Program
             owner.TopMost = true;
             owner.Shown += delegate
             {
-                try
+                owner.BeginInvoke(new Action(delegate
                 {
-                    SetWindowPos(
-                        owner.Handle,
-                        new IntPtr(-1), // HWND_TOPMOST
-                        0,
-                        0,
-                        0,
-                        0,
-                        0x0001 | 0x0002 // SWP_NOSIZE | SWP_NOMOVE
-                    );
-                    SetForegroundWindow(owner.Handle);
-                    SetActiveWindow(owner.Handle);
-                    BringWindowToTop(owner.Handle);
-                    ShowShellMenu(owner.Handle, path);
-                }
-                catch
-                {
-                    // The shell can refuse a menu for inaccessible or virtual items.
-                }
-                finally
-                {
-                    owner.BeginInvoke(new Action(owner.Close));
-                }
+                    try
+                    {
+                        SetWindowPos(
+                            owner.Handle,
+                            new IntPtr(-1), // HWND_TOPMOST
+                            0,
+                            0,
+                            0,
+                            0,
+                            0x0001 | 0x0002 // SWP_NOSIZE | SWP_NOMOVE
+                        );
+                        SetForegroundWindow(owner.Handle);
+                        SetActiveWindow(owner.Handle);
+                        BringWindowToTop(owner.Handle);
+                        ShowShellMenu(owner.Handle, path);
+                    }
+                    catch (Exception error)
+                    {
+                        System.Diagnostics.Debug.WriteLine(error.Message);
+                        // The shell can refuse a menu for inaccessible or virtual items.
+                    }
+                    finally
+                    {
+                        owner.Close();
+                    }
+                }));
             };
             Application.Run(owner);
         }
