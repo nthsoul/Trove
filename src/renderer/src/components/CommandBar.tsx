@@ -348,7 +348,7 @@ export function CommandBar({
       </button>
 
       <button
-        className={`nav-button ${detailsOpen ? 'active-soft' : ''}`}
+        className={`nav-button details-toggle ${detailsOpen ? 'active-soft' : ''}`}
         onClick={onToggleDetails}
         data-tip="详细信息面板"
         aria-label="切换详细信息面板"

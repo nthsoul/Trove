@@ -3487,3 +3487,19 @@ html[data-theme='dark'] .toast .toast-dot {
   min-width: 2px;
 }
 
+
+/* Split mode has two toolbars side by side; hide controls that duplicate
+   information already visible in the second pane. */
+.workspace.with-split .view-switch,
+.workspace.with-split .details-toggle {
+  display: none;
+}
+
+.workspace.with-split .search-box {
+  width: 150px;
+  flex: 0 0 150px;
+}
+
+.workspace.with-split .crumbs {
+  min-width: 0;
+}
