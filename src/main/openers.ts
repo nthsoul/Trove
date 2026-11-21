@@ -94,6 +94,36 @@ export function listFolderOpeners(): FolderOpener[] {
   return resolveOpeners().map((item) => item.descriptor)
 }
 
+function launchConsole(
+  executable: string,
+  args: string[],
+  cwd: string
+): OperationResult {
+  try {
+    const commandShell = process.env.ComSpec ?? join(
+      process.env.SystemRoot ?? 'C:\\Windows',
+      'System32',
+      'cmd.exe'
+    )
+    // A GUI Electron process has no console. `start` gives the console app a
+    // visible console window; spawning powershell.exe/cmd.exe directly with
+    // stdio: 'ignore' only creates a hidden, short-lived process.
+    const child = spawn(commandShell, ['/c', 'start', '/MAX', '', executable, ...args], {
+      cwd,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false
+    })
+    child.on('error', (error) => {
+      console.error('[trove] failed to launch console opener', error)
+    })
+    child.unref()
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: (error as Error).message }
+  }
+}
+
 export async function openFolderWith(
   path: string,
   openerId: string
@@ -113,6 +143,28 @@ export async function openFolderWith(
     return error ? { ok: false, error } : { ok: true }
   }
 
+  if (opener.descriptor.id === 'powershell') {
+    return launchConsole(
+      join(
+        process.env.SystemRoot ?? 'C:\\Windows',
+        'System32',
+        'WindowsPowerShell',
+        'v1.0',
+        'powershell.exe'
+      ),
+      ['-NoExit'],
+      path
+    )
+  }
+
+  if (opener.descriptor.id === 'cmd') {
+    return launchConsole(
+      join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe'),
+      [],
+      path
+    )
+  }
+
   try {
     let args: string[]
     switch (opener.descriptor.id) {
@@ -121,16 +173,6 @@ export async function openFolderWith(
         break
       case 'terminal':
         args = ['-d', path]
-        break
-      case 'powershell':
-        args = [
-          '-NoExit',
-          '-Command',
-          `Set-Location -LiteralPath '${path.replace(/'/g, "''")}'`
-        ]
-        break
-      case 'cmd':
-        args = ['/K', 'cd', '/d', path]
         break
       default:
         args = [path]

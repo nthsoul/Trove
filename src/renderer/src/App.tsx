@@ -1265,21 +1265,14 @@ export default function App() {
 
   const openWithTarget = openWithMenu?.entry ?? null
   const openWithItems: MenuEntry[] = openWithTarget
-    ? [
-        ...folderOpeners.map((opener) => ({
+    ? folderOpeners
+        .filter((opener) => opener.id !== 'explorer')
+        .map((opener) => ({
           id: `open-with-${opener.id}`,
           label: `用 ${opener.label} 打开`,
           icon: openerIcon(opener.kind),
           onSelect: () => launchFolderWith(openWithTarget, opener.id)
-        })),
-        { separator: true } as MenuEntry,
-        {
-          id: 'open-with-reveal',
-          label: '在资源管理器中显示',
-          icon: FolderOpen,
-          onSelect: () => void window.trove.revealPath(openWithTarget.path)
-        }
-      ]
+        }))
     : []
 
   return (

@@ -7,10 +7,11 @@
 ## 功能
 
 - **单窗口 + 多标签页**：Trove 只保留一个顶层窗口；`Ctrl+N` 或 `Ctrl+T` 在当前窗口新建标签页。每个标签页独立保存目录、历史、搜索词和选择状态，标签页可以复制、关闭、关闭其他，或把文件夹直接在新标签页打开。
+- **可调列宽**：拖动“名称 / 修改日期 / 类型 / 大小”表头右侧边缘调整列宽；双击拖动柄恢复默认宽度，宽度会记住。
 - **窗口置顶（Pin）**：标题栏图钉按钮或 `Ctrl+Shift+P`，置顶状态在标题栏以黄铜色标记。
 - **快速访问**：左侧固定显示快速访问、最近使用和驱动器；标签栏右侧还有一个快速访问面板，可一键在当前标签打开，或点行尾 `+` 在新标签页打开。常用文件夹也可以固定到边栏。
 - **拖动固定**：文件夹和文件都可以从列表直接拖到左侧“已固定”区域；已固定的项目可以上下拖动调整顺序。点击固定项时，文件夹会导航，文件会用系统默认程序打开。
-- **更多菜单**：文件使用完整 Windows 原生 Shell 菜单；文件夹使用系统标准操作菜单（打开、打开方式、复制路径、在资源管理器中显示、属性），避免部分第三方文件夹扩展卡死原生菜单。
+- **更多菜单**：文件和文件夹都打开完整的 Windows 原生 Shell 菜单（7-Zip、Code、打开方式、发送到、属性等）。文件夹菜单打开时会临时避开会卡死的百度网盘文件夹扩展，菜单关闭后立即恢复。
 - **文件夹快捷打开**：文件夹行右侧有一个快捷按钮（默认 VS Code，未安装时自动回退到 PowerShell/资源管理器），单击直接打开；右键该按钮可在 PowerShell、命令提示符、资源管理器和 VS Code 之间选择。
 - **显示隐藏文件**：工具栏眼睛按钮或 `Ctrl+H`，显示带隐藏/系统属性的文件和文件夹，并在状态栏提示隐藏数量。
 - **文件与文件夹大小**：文件夹大小自动递归统计，边扫描边显示进度；完成后显示精确值、文件/文件夹数量。文件总大小、选中项大小和当前文件夹已统计大小显示在状态栏。
@@ -25,6 +26,8 @@
 
 ![带多个标签页的界面](docs/screenshots/tabs.png)
 
+![可拖动列宽](docs/screenshots/columns.png)
+
 ![快速访问面板](docs/screenshots/quick-access.png)
 
 ![已固定项目上下排序](docs/screenshots/pinned-reorder.png)
@@ -33,7 +36,7 @@
 
 ![原生“更多”菜单](docs/screenshots/native-menu.png)
 
-![文件夹“更多”标准操作](docs/screenshots/folder-more.png)
+![文件夹完整原生“更多”菜单](docs/screenshots/folder-more.png)
 
 ![显示隐藏文件](docs/screenshots/hidden-files.png)
 
@@ -41,7 +44,7 @@
 
 ## 安装程序（推荐）
 
-已生成 **`dist/Trove-Setup-1.3.2-x64.exe`**（Windows x64，当前用户安装，无需管理员）。运行一次 `npm run ship` 后，桌面也会保留一份同版本安装包，方便直接双击。
+已生成 **`dist/Trove-Setup-1.3.4-x64.exe`**（Windows x64，当前用户安装，无需管理员）。运行一次 `npm run ship` 后，桌面也会保留一份同版本安装包，方便直接双击。
 
 1. 双击安装程序。
 2. 安装完成后桌面和开始菜单会出现 Trove。
@@ -57,7 +60,7 @@ npm run ship
 
 ## 便携版
 
-已生成 **`dist/Trove-1.3.2-win64.zip`**（Windows x64，无需安装）。
+已生成 **`dist/Trove-1.3.4-win64.zip`**（Windows x64，无需安装）。
 
 1. 将 zip 解压到任意普通文件夹（桌面、下载目录等）。
 2. 双击解压后的 `Trove.exe`。
@@ -85,6 +88,7 @@ npm run ship        # 构建、静默安装并启动最新版
 npm run e2e         # Playwright 端到端验证（需要先运行 scripts/make-demo.py）
 npm run tabs        # 多标签页与快速访问专项验证（需要先运行 scripts/make-demo.py）
 npm run features    # 隐藏文件、拖动固定、快捷打开、原生菜单专项验证
+npm run columns     # 列宽拖动、对齐和持久化验证
 npm run shell-menu  # 重新编译原生右键菜单助手
 npm run shots       # 重新生成 UI 截图（需要 demo 目录）
 ```

@@ -35,7 +35,6 @@
   --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI",
     system-ui, "Microsoft YaHei UI", sans-serif;
   --font-data: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
-  --file-cols: minmax(140px, 1fr) 128px 92px 108px 28px;
   --file-gap: 8px;
   --radius: 7px;
 }
@@ -1316,20 +1315,21 @@ html[data-theme='dark'] .view-button.active {
 }
 
 .list-head {
-  display: grid;
+  display: flex;
   height: 34px;
   flex: 0 0 34px;
-  grid-template-columns: var(--file-cols);
   gap: var(--file-gap);
   align-items: center;
-  padding: 0 20px 0 18px;
+  padding: 0 10px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
 
 .list-head button {
+  position: relative;
   display: flex;
   height: 24px;
+  min-width: 0;
   align-items: center;
   gap: 3px;
   color: var(--muted);
@@ -1337,6 +1337,64 @@ html[data-theme='dark'] .view-button.active {
   font-weight: 600;
   letter-spacing: 0.03em;
   text-align: left;
+}
+
+.column-name,
+.cell-name {
+  flex: 0 0 var(--col-name);
+}
+
+.column-date,
+.cell-date {
+  flex: 0 0 var(--col-date);
+}
+
+.column-type,
+.cell-type {
+  flex: 0 0 var(--col-type);
+}
+
+.column-size,
+.cell-size {
+  flex: 0 0 var(--col-size);
+}
+
+.column-open,
+.cell-open {
+  margin-left: auto;
+  flex: 0 0 28px;
+}
+
+.col-resizer {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  bottom: -5px;
+  width: 10px;
+  z-index: 2;
+  cursor: col-resize;
+}
+
+.col-resizer::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 4px;
+  width: 1px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background 100ms ease;
+}
+
+.col-resizer:hover::after,
+.list-head button:hover .col-resizer::after {
+  background: var(--line-strong);
+}
+
+body.resizing-columns {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .list-head button:hover {
@@ -1352,7 +1410,7 @@ html[data-theme='dark'] .view-button.active {
 }
 
 .column-open {
-  width: 100%;
+  width: auto;
 }
 
 .cell-open {
@@ -1424,9 +1482,8 @@ html[data-theme='dark'] .view-button.active {
 }
 
 .file-row {
-  display: grid;
+  display: flex;
   height: 38px;
-  grid-template-columns: var(--file-cols);
   gap: var(--file-gap);
   align-items: center;
   padding: 0 10px;

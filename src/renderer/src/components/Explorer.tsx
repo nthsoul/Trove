@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type {
+  CSSProperties,
   DragEvent as ReactDragEvent,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
   ReactNode
 } from 'react'
 import type { LucideIcon } from 'lucide-react'
@@ -23,6 +25,58 @@ import {
   sizeOf
 } from '../lib/format'
 import { FileIcon } from './FileIcon'
+
+type ColumnKey = 'name' | 'date' | 'type' | 'size'
+
+interface ColumnWidths {
+  name: number
+  date: number
+  type: number
+  size: number
+}
+
+const COLUMN_STORAGE_KEY = 'trove.columnWidths.v1'
+const COLUMN_ACTION_WIDTH = 28
+const COLUMN_GAP = 8
+const DEFAULT_COLUMN_WIDTHS: Omit<ColumnWidths, 'name'> = {
+  date: 128,
+  type: 92,
+  size: 108
+}
+const COLUMN_LIMITS: Record<ColumnKey, { min: number; max: number }> = {
+  name: { min: 130, max: 1100 },
+  date: { min: 82, max: 240 },
+  type: { min: 62, max: 200 },
+  size: { min: 70, max: 200 }
+}
+
+function clampColumnWidth(key: ColumnKey, value: number): number {
+  return Math.min(COLUMN_LIMITS[key].max, Math.max(COLUMN_LIMITS[key].min, value))
+}
+
+function loadColumnWidths(): ColumnWidths | null {
+  try {
+    const raw = window.localStorage.getItem(COLUMN_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<ColumnWidths>
+    if (
+      typeof parsed.name !== 'number' ||
+      typeof parsed.date !== 'number' ||
+      typeof parsed.type !== 'number' ||
+      typeof parsed.size !== 'number'
+    ) {
+      return null
+    }
+    return {
+      name: clampColumnWidth('name', parsed.name),
+      date: clampColumnWidth('date', parsed.date),
+      type: clampColumnWidth('type', parsed.type),
+      size: clampColumnWidth('size', parsed.size)
+    }
+  } catch {
+    return null
+  }
+}
 
 interface ExplorerProps {
   listing: DirListing | null
@@ -362,9 +416,12 @@ export function Explorer(props: ExplorerProps) {
   const gridScrollRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const [viewportHeight, setViewportHeight] = useState(600)
   const [gridRoot, setGridRoot] = useState<HTMLElement | null>(null)
+  const [headerWidth, setHeaderWidth] = useState(0)
+  const [columnWidths, setColumnWidths] = useState<ColumnWidths | null>(() => loadColumnWidths())
 
   const anchorIndex = useMemo(() => {
     if (!anchorPath) return -1
@@ -394,6 +451,129 @@ export function Explorer(props: ExplorerProps) {
     }
     setGridRoot(gridScrollRef.current)
   }, [view])
+
+  useEffect(() => {
+    if (view !== 'details') return
+    const element = headerRef.current
+    if (!element) return
+    const update = (): void => {
+      const style = window.getComputedStyle(element)
+      const padding =
+        (Number.parseFloat(style.paddingLeft) || 0) +
+        (Number.parseFloat(style.paddingRight) || 0)
+      setHeaderWidth(Math.max(0, element.clientWidth - padding))
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [view])
+
+  useEffect(() => {
+    if (!columnWidths) return
+    try {
+      window.localStorage.setItem(COLUMN_STORAGE_KEY, JSON.stringify(columnWidths))
+    } catch {
+      // Column persistence is a convenience; ignore quota/privacy failures.
+    }
+  }, [columnWidths])
+
+  const resolvedColumns = useMemo<ColumnWidths>(() => {
+    if (columnWidths) return columnWidths
+    const fixed =
+      DEFAULT_COLUMN_WIDTHS.date +
+      DEFAULT_COLUMN_WIDTHS.type +
+      DEFAULT_COLUMN_WIDTHS.size +
+      COLUMN_ACTION_WIDTH +
+      COLUMN_GAP * 4
+    return {
+      name: Math.max(COLUMN_LIMITS.name.min, headerWidth - fixed),
+      ...DEFAULT_COLUMN_WIDTHS
+    }
+  }, [columnWidths, headerWidth])
+
+  useEffect(() => {
+    if (!columnWidths || !headerWidth) return
+    const fixed =
+      columnWidths.date +
+      columnWidths.type +
+      columnWidths.size +
+      COLUMN_ACTION_WIDTH +
+      COLUMN_GAP * 4
+    const maxName = headerWidth - fixed
+    if (columnWidths.name > maxName) {
+      setColumnWidths((previous) =>
+        previous ? { ...previous, name: Math.max(COLUMN_LIMITS.name.min, maxName) } : previous
+      )
+    }
+  }, [headerWidth, columnWidths])
+
+  const beginColumnResize = (
+    event: ReactPointerEvent<HTMLSpanElement>,
+    key: ColumnKey
+  ): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    const startX = event.clientX
+    const startWidths = resolvedColumns
+    const startWidth = startWidths[key]
+    document.body.classList.add('resizing-columns')
+
+    const move = (moveEvent: PointerEvent): void => {
+      const delta = moveEvent.clientX - startX
+      let nextWidth = clampColumnWidth(key, startWidth + delta)
+      if (headerWidth > 0) {
+        const otherFixed =
+          key === 'name'
+            ? startWidths.date +
+              startWidths.type +
+              startWidths.size +
+              COLUMN_ACTION_WIDTH +
+              COLUMN_GAP * 4
+            : COLUMN_LIMITS.name.min +
+              (key === 'date' ? 0 : startWidths.date) +
+              (key === 'type' ? 0 : startWidths.type) +
+              (key === 'size' ? 0 : startWidths.size) +
+              COLUMN_ACTION_WIDTH +
+              COLUMN_GAP * 4
+        nextWidth = Math.min(
+          nextWidth,
+          Math.max(COLUMN_LIMITS[key].min, headerWidth - otherFixed)
+        )
+      }
+      const next: ColumnWidths = { ...startWidths, [key]: nextWidth }
+      if (key !== 'name') {
+        const applied = nextWidth - startWidth
+        next.name = clampColumnWidth('name', startWidths.name - applied)
+      }
+      setColumnWidths(next)
+    }
+    const stop = (): void => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      document.body.classList.remove('resizing-columns')
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+
+  const resetColumnWidths = (event: ReactMouseEvent<HTMLSpanElement>): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    try {
+      window.localStorage.removeItem(COLUMN_STORAGE_KEY)
+    } catch {
+      // Ignore storage failures.
+    }
+    setColumnWidths(null)
+  }
+
+  const columnStyle = {
+    '--col-name': `${resolvedColumns.name}px`,
+    '--col-date': `${resolvedColumns.date}px`,
+    '--col-type': `${resolvedColumns.type}px`,
+    '--col-size': `${resolvedColumns.size}px`
+  } as CSSProperties
 
   const startIndex = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - 6)
   const endIndex = Math.min(
@@ -566,11 +746,11 @@ export function Explorer(props: ExplorerProps) {
   const state = renderState()
 
   return (
-    <section className={`explorer view-${view}`} aria-label="文件列表">
+    <section className={`explorer view-${view}`} aria-label="文件列表" style={columnStyle}>
       {loading ? <div className="load-line" aria-hidden="true" /> : null}
       {view === 'details' ? (
         <>
-          <div className="list-head" role="row">
+          <div className="list-head" role="row" ref={headerRef}>
             <button
               className={`column-name ${sort.key === 'name' ? 'sorted' : ''}`}
               onClick={() => onSort('name')}
@@ -584,6 +764,18 @@ export function Explorer(props: ExplorerProps) {
                   <ChevronDown size={12} strokeWidth={2} />
                 )
               ) : null}
+              <span
+                className="col-resizer"
+                role="separator"
+                aria-orientation="vertical"
+                title="拖动调整列宽，双击恢复默认"
+                onPointerDown={(event) => beginColumnResize(event, 'name')}
+                onDoubleClick={resetColumnWidths}
+                onClick={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                }}
+              />
             </button>
             <button
               className={`column-date ${sort.key === 'mtime' ? 'sorted' : ''}`}
@@ -598,6 +790,18 @@ export function Explorer(props: ExplorerProps) {
                   <ChevronDown size={12} strokeWidth={2} />
                 )
               ) : null}
+              <span
+                className="col-resizer"
+                role="separator"
+                aria-orientation="vertical"
+                title="拖动调整列宽，双击恢复默认"
+                onPointerDown={(event) => beginColumnResize(event, 'date')}
+                onDoubleClick={resetColumnWidths}
+                onClick={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                }}
+              />
             </button>
             <button
               className={`column-type ${sort.key === 'type' ? 'sorted' : ''}`}
@@ -612,6 +816,18 @@ export function Explorer(props: ExplorerProps) {
                   <ChevronDown size={12} strokeWidth={2} />
                 )
               ) : null}
+              <span
+                className="col-resizer"
+                role="separator"
+                aria-orientation="vertical"
+                title="拖动调整列宽，双击恢复默认"
+                onPointerDown={(event) => beginColumnResize(event, 'type')}
+                onDoubleClick={resetColumnWidths}
+                onClick={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                }}
+              />
             </button>
             <button
               className={`column-size ${sort.key === 'size' ? 'sorted' : ''}`}
@@ -626,6 +842,18 @@ export function Explorer(props: ExplorerProps) {
                   <ChevronDown size={12} strokeWidth={2} />
                 )
               ) : null}
+              <span
+                className="col-resizer"
+                role="separator"
+                aria-orientation="vertical"
+                title="拖动调整列宽，双击恢复默认"
+                onPointerDown={(event) => beginColumnResize(event, 'size')}
+                onDoubleClick={resetColumnWidths}
+                onClick={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                }}
+              />
             </button>
             <span className="column-open" aria-hidden="true" />
           </div>

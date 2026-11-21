@@ -1,10 +1,61 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 internal static class Program
 {
+    private const string BaiduFolderHandler = "{6D85624F-305A-491d-8848-C1927AA0D790}";
+    private const string TempBlockMarker = "Trove.TempBaiduBlock";
+    private const string BlockedHandlersKey =
+        @"Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked";
+
+    private static bool BlockBaiduFolderHandler()
+    {
+        try
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(BlockedHandlersKey))
+            {
+                if (key == null) return false;
+                if (key.GetValue(TempBlockMarker) != null)
+                {
+                    // Recover from a previous helper that was killed before cleanup.
+                    key.DeleteValue(BaiduFolderHandler, false);
+                    key.DeleteValue(TempBlockMarker, false);
+                }
+                if (key.GetValue(BaiduFolderHandler) != null) return false;
+                key.SetValue(BaiduFolderHandler, string.Empty, RegistryValueKind.String);
+                key.SetValue(TempBlockMarker, "1", RegistryValueKind.String);
+                return true;
+            }
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void UnblockBaiduFolderHandler(bool added)
+    {
+        if (!added) return;
+        try
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(BlockedHandlersKey, true))
+            {
+                if (key != null)
+                {
+                    key.DeleteValue(BaiduFolderHandler, false);
+                    key.DeleteValue(TempBlockMarker, false);
+                }
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup; the block is only a compatibility workaround.
+        }
+    }
     [STAThread]
     private static void Main(string[] args)
     {
@@ -86,9 +137,13 @@ internal static class Program
 
             IContextMenu contextMenu = null;
             IntPtr hMenu = IntPtr.Zero;
+            bool baiduBlocked = false;
             try
             {
                 contextMenu = (IContextMenu)Marshal.GetObjectForIUnknown(contextMenuPtr);
+                // Baidu Netdisk's folder handler blocks QueryContextMenu indefinitely
+                // on some machines. Block it only while this native menu is open.
+                if (Directory.Exists(path)) baiduBlocked = BlockBaiduFolderHandler();
                 hMenu = CreatePopupMenu();
                 uint flags = 0x0100; // CMF_EXTENDEDVERBS: the full Windows 11 menu.
                 int query = contextMenu.QueryContextMenu(hMenu, 0, 1, 0x7FFF, flags);
@@ -112,6 +167,7 @@ internal static class Program
             }
             finally
             {
+                UnblockBaiduFolderHandler(baiduBlocked);
                 if (hMenu != IntPtr.Zero) DestroyMenu(hMenu);
                 if (contextMenu != null) Marshal.ReleaseComObject(contextMenu);
                 Marshal.ReleaseComObject(parent);
