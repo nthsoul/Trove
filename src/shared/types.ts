@@ -141,7 +141,7 @@ export interface TroveApi {
   onSettingsChanged(callback: (settings: AppSettings) => void): () => void
   openPath(path: string): Promise<OperationResult>
   openFolderWith(path: string, openerId: string): Promise<OperationResult>
-  showNativeContextMenu(path: string): Promise<OperationResult>
+  showNativeContextMenu(paths: string[]): Promise<OperationResult>
   revealPath(path: string): Promise<void>
   openExternal(url: string): Promise<void>
   trashPaths(paths: string[]): Promise<OperationResult>

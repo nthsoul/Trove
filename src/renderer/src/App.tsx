@@ -1160,7 +1160,7 @@ export default function App() {
         onSelect: () => menuEntry && void window.trove.revealPath(menuEntry.path)
       }
     )
-    if (menuSingle) {
+    if (contextMenu?.entry && menuTargets.length > 0) {
       contextItems.push(
         { separator: true },
         {
@@ -1169,13 +1169,15 @@ export default function App() {
           icon: MoreHorizontal,
           onSelect: () => {
             void window.trove
-              .showNativeContextMenu(menuSingle.path)
+              .showNativeContextMenu(menuTargets.map((target) => target.path))
               .then((result) => {
                 if (!result.ok) showToast(result.error ?? '无法打开原生菜单。', 'error')
               })
           }
         }
       )
+    }
+    if (menuSingle) {
       contextItems.push(
         { separator: true },
         {

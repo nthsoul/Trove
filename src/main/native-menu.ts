@@ -25,7 +25,7 @@ function helperPath(): string {
     : join(app.getAppPath(), 'build', 'ShellContextMenu.exe')
 }
 
-export function showNativeContextMenu(path: string): OperationResult {
+export function showNativeContextMenu(paths: string[]): OperationResult {
   if (process.platform !== 'win32') {
     return { ok: false, error: '原生右键菜单仅在 Windows 上可用。' }
   }
@@ -33,7 +33,8 @@ export function showNativeContextMenu(path: string): OperationResult {
   if (!existsSync(helper)) {
     return { ok: false, error: '原生右键菜单组件缺失。' }
   }
-  if (!path || !existsSync(path)) {
+  const valid = paths.filter((path) => path && existsSync(path))
+  if (valid.length === 0) {
     return { ok: false, error: '项目不存在或无法访问。' }
   }
   grantForegroundPermission()
@@ -43,7 +44,7 @@ export function showNativeContextMenu(path: string): OperationResult {
     } catch {
       // Some Windows builds restrict this call; the helper still tries.
     }
-    const child = spawn(helper, [path], {
+    const child = spawn(helper, valid, {
       detached: false,
       stdio: 'ignore',
       windowsHide: false

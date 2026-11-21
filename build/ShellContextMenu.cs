@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -11,6 +13,77 @@ internal static class Program
     private const string TempBlockMarker = "Trove.TempBaiduBlock";
     private const string BlockedHandlersKey =
         @"Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked";
+    private const uint BeyondCompareSingleId = 0x8100;
+    private const uint BeyondCompareMultiId = 0x8101;
+
+    private static string FindBeyondCompare()
+    {
+        try
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(
+                @"Software\Scooter Software\Beyond Compare 5"
+            ))
+            {
+                string path = key == null ? null : key.GetValue("ExePath") as string;
+                if (!string.IsNullOrEmpty(path) && File.Exists(path)) return path;
+            }
+        }
+        catch
+        {
+            // Beyond Compare is optional.
+        }
+        return null;
+    }
+
+    private static string QuoteArgument(string value)
+    {
+        return "\"" + value.Replace("\"", "\\\"") + "\"";
+    }
+
+    private static void LaunchBeyondCompare(string executable, string[] paths, bool leftOnly)
+    {
+        var arguments = new System.Text.StringBuilder();
+        if (leftOnly) arguments.Append("/left ");
+        for (int index = 0; index < paths.Length; index += 1)
+        {
+            if (index > 0) arguments.Append(' ');
+            arguments.Append(QuoteArgument(paths[index]));
+        }
+        var startInfo = new ProcessStartInfo(executable, arguments.ToString());
+        startInfo.UseShellExecute = true;
+        Process.Start(startInfo);
+    }
+
+    private static void AddBeyondCompareItems(IntPtr hMenu, string[] paths, string executable)
+    {
+        if (string.IsNullOrEmpty(executable)) return;
+
+        // Explorer places Beyond Compare immediately after "Pin to Quick access".
+        int insertAt = Math.Min(3, GetMenuItemCount(hMenu));
+        if (paths.Length == 1)
+        {
+            string label = Directory.Exists(paths[0])
+                ? "选择左边文件夹进行比较"
+                : "用 Beyond Compare 打开";
+            InsertMenu(
+                hMenu,
+                (uint)insertAt,
+                0x00000400, // MF_BYPOSITION
+                new UIntPtr(BeyondCompareSingleId),
+                label
+            );
+        }
+        else
+        {
+            InsertMenu(
+                hMenu,
+                (uint)insertAt,
+                0x00000400, // MF_BYPOSITION
+                new UIntPtr(BeyondCompareMultiId),
+                "用 Beyond Compare 比较"
+            );
+        }
+    }
 
     private static bool BlockBaiduFolderHandler()
     {
@@ -60,7 +133,7 @@ internal static class Program
     private static void Main(string[] args)
     {
         if (args.Length < 1) return;
-        string path = args[0];
+        string[] paths = args;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 
@@ -91,7 +164,7 @@ internal static class Program
                         SetForegroundWindow(owner.Handle);
                         SetActiveWindow(owner.Handle);
                         BringWindowToTop(owner.Handle);
-                        ShowShellMenu(owner.Handle, path);
+                        ShowShellMenu(owner.Handle, paths);
                     }
                     catch (Exception error)
                     {
@@ -108,75 +181,143 @@ internal static class Program
         }
     }
 
-    private static void ShowShellMenu(IntPtr owner, string path)
+    private static void ShowShellMenu(IntPtr owner, string[] paths)
     {
-        IntPtr pidl;
-        uint attributes;
-        int hr = SHParseDisplayName(path, IntPtr.Zero, out pidl, 0, out attributes);
-        if (hr != 0 || pidl == IntPtr.Zero) return;
+        if (paths == null || paths.Length == 0) return;
+
+        var pidls = new List<IntPtr>();
+        IShellFolder parent = null;
+        IntPtr contextMenuPtr = IntPtr.Zero;
+        IContextMenu contextMenu = null;
+        IntPtr hMenu = IntPtr.Zero;
+        bool baiduBlocked = false;
 
         try
         {
             Guid shellFolderId = typeof(IShellFolder).GUID;
-            IShellFolder parent;
-            IntPtr childPidl;
-            hr = SHBindToParent(pidl, ref shellFolderId, out parent, out childPidl);
-            if (hr != 0 || parent == null) return;
+            var childPidls = new IntPtr[paths.Length];
+            for (int index = 0; index < paths.Length; index += 1)
+            {
+                IntPtr pidl;
+                uint attributes;
+                int parseHr = SHParseDisplayName(
+                    paths[index],
+                    IntPtr.Zero,
+                    out pidl,
+                    0,
+                    out attributes
+                );
+                if (parseHr != 0 || pidl == IntPtr.Zero) return;
+                pidls.Add(pidl);
 
-            IntPtr contextMenuPtr;
+                IShellFolder itemParent;
+                IntPtr childPidl;
+                int bindHr = SHBindToParent(
+                    pidl,
+                    ref shellFolderId,
+                    out itemParent,
+                    out childPidl
+                );
+                if (bindHr != 0 || itemParent == null || childPidl == IntPtr.Zero)
+                {
+                    if (itemParent != null) Marshal.ReleaseComObject(itemParent);
+                    return;
+                }
+                if (index == 0)
+                {
+                    parent = itemParent;
+                }
+                else
+                {
+                    Marshal.ReleaseComObject(itemParent);
+                }
+                childPidls[index] = childPidl;
+            }
+            if (parent == null) return;
+
             Guid contextMenuId = typeof(IContextMenu).GUID;
-            hr = parent.GetUIObjectOf(
+            int menuHr = parent.GetUIObjectOf(
                 owner,
-                1,
-                new[] { childPidl },
+                (uint)childPidls.Length,
+                childPidls,
                 ref contextMenuId,
                 IntPtr.Zero,
                 out contextMenuPtr
             );
-            if (hr != 0 || contextMenuPtr == IntPtr.Zero) return;
+            if (menuHr != 0 || contextMenuPtr == IntPtr.Zero) return;
 
-            IContextMenu contextMenu = null;
-            IntPtr hMenu = IntPtr.Zero;
-            bool baiduBlocked = false;
+            contextMenu = (IContextMenu)Marshal.GetObjectForIUnknown(contextMenuPtr);
+
+            bool hasDirectory = false;
+            for (int index = 0; index < paths.Length; index += 1)
+            {
+                if (Directory.Exists(paths[index]))
+                {
+                    hasDirectory = true;
+                    break;
+                }
+            }
+            // Baidu Netdisk's folder handler blocks QueryContextMenu indefinitely
+            // on some machines. Block it only while this native menu is open.
+            if (hasDirectory) baiduBlocked = BlockBaiduFolderHandler();
+
+            hMenu = CreatePopupMenu();
+            uint flags = 0x0100; // CMF_EXTENDEDVERBS: the full Windows 11 menu.
+            int query = contextMenu.QueryContextMenu(hMenu, 0, 1, 0x7FFF, flags);
+            if (query < 0) return;
+
+            string beyondCompare = FindBeyondCompare();
             try
             {
-                contextMenu = (IContextMenu)Marshal.GetObjectForIUnknown(contextMenuPtr);
-                // Baidu Netdisk's folder handler blocks QueryContextMenu indefinitely
-                // on some machines. Block it only while this native menu is open.
-                if (Directory.Exists(path)) baiduBlocked = BlockBaiduFolderHandler();
-                hMenu = CreatePopupMenu();
-                uint flags = 0x0100; // CMF_EXTENDEDVERBS: the full Windows 11 menu.
-                int query = contextMenu.QueryContextMenu(hMenu, 0, 1, 0x7FFF, flags);
-                if (query < 0) return;
-
-                POINT point;
-                GetCursorPos(out point);
-                SetForegroundWindow(owner);
-                uint trackFlags = 0x0100 | 0x0002; // TPM_RETURNCMD | TPM_RIGHTBUTTON
-                int selected = TrackPopupMenuEx(hMenu, trackFlags, point.X, point.Y, owner, IntPtr.Zero);
-                if (selected <= 0) return;
-
-                var invoke = new CMINVOKECOMMANDINFOEX();
-                invoke.cbSize = Marshal.SizeOf(typeof(CMINVOKECOMMANDINFOEX));
-                invoke.fMask = 0;
-                invoke.hwnd = owner;
-                invoke.lpVerb = (IntPtr)(selected - 1);
-                invoke.lpDirectory = null;
-                invoke.nShow = 1;
-                contextMenu.InvokeCommand(ref invoke);
+                AddBeyondCompareItems(hMenu, paths, beyondCompare);
             }
-            finally
+            catch
             {
-                UnblockBaiduFolderHandler(baiduBlocked);
-                if (hMenu != IntPtr.Zero) DestroyMenu(hMenu);
-                if (contextMenu != null) Marshal.ReleaseComObject(contextMenu);
-                Marshal.ReleaseComObject(parent);
-                Marshal.Release(contextMenuPtr);
+                // A broken optional integration must not prevent the native menu.
             }
+
+            POINT point;
+            GetCursorPos(out point);
+            SetForegroundWindow(owner);
+            uint trackFlags = 0x0100 | 0x0002; // TPM_RETURNCMD | TPM_RIGHTBUTTON
+            int selected = TrackPopupMenuEx(hMenu, trackFlags, point.X, point.Y, owner, IntPtr.Zero);
+            if (selected <= 0) return;
+
+            if (selected == (int)BeyondCompareSingleId)
+            {
+                LaunchBeyondCompare(
+                    beyondCompare,
+                    paths,
+                    paths.Length == 1 && Directory.Exists(paths[0])
+                );
+                return;
+            }
+            if (selected == (int)BeyondCompareMultiId)
+            {
+                LaunchBeyondCompare(beyondCompare, paths, false);
+                return;
+            }
+
+            var invoke = new CMINVOKECOMMANDINFOEX();
+            invoke.cbSize = Marshal.SizeOf(typeof(CMINVOKECOMMANDINFOEX));
+            invoke.fMask = 0;
+            invoke.hwnd = owner;
+            invoke.lpVerb = (IntPtr)(selected - 1);
+            invoke.lpDirectory = null;
+            invoke.nShow = 1;
+            contextMenu.InvokeCommand(ref invoke);
         }
         finally
         {
-            Marshal.FreeCoTaskMem(pidl);
+            UnblockBaiduFolderHandler(baiduBlocked);
+            if (hMenu != IntPtr.Zero) DestroyMenu(hMenu);
+            if (contextMenu != null) Marshal.ReleaseComObject(contextMenu);
+            if (contextMenuPtr != IntPtr.Zero) Marshal.Release(contextMenuPtr);
+            if (parent != null) Marshal.ReleaseComObject(parent);
+            for (int index = 0; index < pidls.Count; index += 1)
+            {
+                Marshal.FreeCoTaskMem(pidls[index]);
+            }
         }
     }
 
@@ -199,6 +340,18 @@ internal static class Program
 
     [DllImport("user32.dll")]
     private static extern IntPtr CreatePopupMenu();
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool InsertMenu(
+        IntPtr hMenu,
+        uint uPosition,
+        uint uFlags,
+        UIntPtr uIDNewItem,
+        string lpNewItem
+    );
+
+    [DllImport("user32.dll")]
+    private static extern int GetMenuItemCount(IntPtr hMenu);
 
     [DllImport("user32.dll")]
     private static extern bool DestroyMenu(IntPtr hMenu);
