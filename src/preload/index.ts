@@ -51,6 +51,7 @@ const api: TroveApi = {
   makeFolder: (request: MakeFolderRequest) =>
     ipcRenderer.invoke('fs:mkdir', request) as Promise<OperationResult>,
   copyText: (text) => ipcRenderer.invoke('fs:copy-text', text) as Promise<void>,
+  readClipboard: () => ipcRenderer.invoke('fs:read-text') as Promise<string>,
   scanDiskUsage: (path) =>
     ipcRenderer.invoke('tools:disk-usage', path) as Promise<DiskUsageResult>,
   runTerminalCommand: (cwd, command) =>

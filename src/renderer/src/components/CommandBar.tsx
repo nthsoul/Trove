@@ -257,9 +257,10 @@ export function CommandBar({
           ref={searchRef}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="搜索此文件夹"
+          placeholder="搜索名称 / ext: size: date:"
           spellCheck={false}
-          aria-label="搜索此文件夹"
+          title="模糊匹配；支持 ext:md、type:image、size:>10mb、modified:today、-排除词"
+          aria-label="搜索此文件夹，支持模糊匹配和 ext: size: modified: 条件"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               onQueryChange('')

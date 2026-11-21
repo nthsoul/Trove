@@ -300,6 +300,10 @@ function registerIpc(): void {
     clipboard.writeText(String(text ?? ''))
   })
 
+  ipcMain.handle('fs:read-text', async () => {
+    return clipboard.readText()
+  })
+
   ipcMain.handle('tools:disk-usage', async (_event, target: string) => {
     if (typeof target !== 'string' || !target) {
       throw new Error('路径无效。')

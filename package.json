@@ -1,7 +1,7 @@
 {
   "name": "trove-file-browser",
   "productName": "Trove",
-  "version": "1.4.5",
+  "version": "1.4.6",
   "description": "Trove — 一个安静、精致的 Windows 文件浏览器",
   "main": "./out/main/index.js",
   "author": "Trove",
@@ -22,6 +22,7 @@
     "features": "node scripts/features-test.mjs",
     "columns": "node scripts/columns-test.mjs",
     "features3": "node scripts/features3-test.mjs",
+    "search-terminal": "node scripts/search-terminal-test.mjs",
     "shell-menu": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-shell-menu.ps1",
     "shots": "node scripts/screenshot.mjs"
   },

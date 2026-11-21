@@ -3719,3 +3719,172 @@ body.resizing-split {
 .file-row {
   min-width: max-content;
 }
+
+.terminal-log,
+.terminal-line {
+  user-select: text;
+}
+
+.terminal-input {
+  user-select: text;
+}
+
+.terminal-input-row {
+  position: relative;
+}
+
+.terminal-suggest {
+  position: absolute;
+  z-index: 30;
+  right: 12px;
+  bottom: 34px;
+  left: 12px;
+  overflow: hidden;
+  border: 1px solid #35403a;
+  border-radius: 7px;
+  background: #202823;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+}
+
+.terminal-suggest-row {
+  display: flex;
+  width: 100%;
+  height: 28px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 9px;
+  color: #b9c9bf;
+  text-align: left;
+}
+
+.terminal-suggest-row:hover,
+.terminal-suggest-row.active {
+  background: #2d3932;
+  color: #fff;
+}
+
+.terminal-suggest-label {
+  overflow: hidden;
+  font-family: var(--font-data);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.terminal-suggest-hint {
+  flex: 0 0 auto;
+  color: #6f887a;
+  font-size: 8.5px;
+}
+
+/* Terminal follows the app theme and can be resized from its top edge. */
+.terminal-resizer {
+  position: relative;
+  z-index: 2;
+  height: 6px;
+  flex: 0 0 6px;
+  cursor: row-resize;
+  background: var(--canvas);
+}
+
+.terminal-resizer::after {
+  position: absolute;
+  top: 2px;
+  right: 45%;
+  left: 45%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  content: '';
+}
+
+.terminal-resizer:hover {
+  background: color-mix(in srgb, var(--accent) 14%, var(--canvas));
+}
+
+body.resizing-terminal {
+  cursor: row-resize;
+  user-select: none;
+}
+
+.terminal-panel {
+  border-top: 1px solid var(--line);
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+.terminal-head {
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.terminal-title {
+  color: var(--muted);
+}
+
+.terminal-cwd {
+  color: var(--faint);
+}
+
+.terminal-actions .icon-action {
+  color: var(--muted);
+}
+
+.terminal-actions .icon-action:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.terminal-log {
+  color: var(--ink);
+}
+
+.terminal-line.command {
+  color: var(--accent-strong);
+}
+
+.terminal-line.output {
+  color: var(--ink);
+}
+
+.terminal-line.error {
+  color: var(--danger);
+}
+
+.terminal-input-row {
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.terminal-prompt {
+  color: var(--accent-strong);
+}
+
+.terminal-input {
+  color: var(--ink);
+}
+
+.terminal-input::placeholder {
+  color: var(--faint);
+}
+
+.terminal-suggest {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(20, 25, 22, 0.16);
+}
+
+.terminal-suggest-row {
+  color: var(--muted);
+}
+
+.terminal-suggest-row:hover,
+.terminal-suggest-row.active {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.terminal-suggest-hint {
+  color: var(--faint);
+}

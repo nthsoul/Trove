@@ -172,6 +172,7 @@ export interface TroveApi {
   renameEntry(request: RenameRequest): Promise<OperationResult>
   makeFolder(request: MakeFolderRequest): Promise<OperationResult>
   copyText(text: string): Promise<void>
+  readClipboard(): Promise<string>
   scanDiskUsage(path: string): Promise<DiskUsageResult>
   runTerminalCommand(cwd: string, command: string): Promise<TerminalResult>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>

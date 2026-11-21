@@ -58,6 +58,7 @@ import {
   selectedTotals,
   sortEntries
 } from './lib/format'
+import { filterEntries } from './lib/search'
 
 const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
@@ -467,11 +468,9 @@ export default function App() {
     const visible = settings.showHidden
       ? source
       : source.filter((entry) => !entry.isHidden && !entry.isSystem)
-    const needle = query.trim().toLowerCase()
-    const filtered = needle
-      ? visible.filter((entry) => entry.name.toLowerCase().includes(needle))
-      : visible
-    return sortEntries(filtered, settings.sort, sizes)
+    const needle = query.trim()
+    if (needle) return filterEntries(visible, query)
+    return sortEntries(visible, settings.sort, sizes)
   }, [listing, query, settings.sort, settings.showHidden, sizes])
 
   const selectedEntries = useMemo(

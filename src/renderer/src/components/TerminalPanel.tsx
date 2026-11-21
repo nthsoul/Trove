@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { SquareTerminal, Trash2, X } from 'lucide-react'
+import { ClipboardPaste, Copy, SquareTerminal, Trash2, X } from 'lucide-react'
+import type { FsEntry } from '../../../shared/types'
 
 interface TerminalPanelProps {
   initialCwd: string
@@ -11,6 +12,33 @@ interface TerminalLine {
   text: string
 }
 
+interface Suggestion {
+  value: string
+  label: string
+  hint: string
+}
+
+const COMMANDS = [
+  'cd',
+  'cls',
+  'Get-ChildItem',
+  'Get-ChildItem -Force',
+  'Set-Location',
+  'Copy-Item',
+  'Move-Item',
+  'Remove-Item',
+  'New-Item',
+  'Get-Content',
+  'Select-String',
+  'Get-Process',
+  'Get-Location',
+  'Clear-Host'
+]
+
+const TERMINAL_HEIGHT_KEY = 'trove.terminalHeight'
+const DEFAULT_TERMINAL_HEIGHT = 230
+const MIN_TERMINAL_HEIGHT = 120
+
 export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
   const [cwd, setCwd] = useState(initialCwd)
   const [input, setInput] = useState('')
@@ -20,11 +48,102 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
   const [running, setRunning] = useState(false)
   const [history, setHistory] = useState<string[]>([])
   const [historyIndex, setHistoryIndex] = useState(-1)
+  const [entries, setEntries] = useState<FsEntry[]>([])
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [suggestIndex, setSuggestIndex] = useState(0)
+  const [height, setHeight] = useState(() => {
+    const stored = Number(window.localStorage.getItem(TERMINAL_HEIGHT_KEY))
+    return Number.isFinite(stored) && stored >= MIN_TERMINAL_HEIGHT
+      ? stored
+      : DEFAULT_TERMINAL_HEIGHT
+  })
   const logRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    let alive = true
+    void window.trove
+      .listDirectory(cwd)
+      .then((listing) => {
+        if (alive) setEntries(listing.entries)
+      })
+      .catch(() => {
+        if (alive) setEntries([])
+      })
+    return () => {
+      alive = false
+    }
+  }, [cwd])
+
+  useEffect(() => {
+    window.localStorage.setItem(TERMINAL_HEIGHT_KEY, String(height))
+  }, [height])
+
+  const startResize = (event: React.PointerEvent<HTMLDivElement>): void => {
+    event.preventDefault()
+    const startY = event.clientY
+    const startHeight = height
+    const move = (next: PointerEvent): void => {
+      const maximum = Math.max(MIN_TERMINAL_HEIGHT, window.innerHeight - 180)
+      setHeight(Math.min(maximum, Math.max(MIN_TERMINAL_HEIGHT, startHeight + startY - next.clientY)))
+    }
+    const stop = (): void => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      document.body.classList.remove('resizing-terminal')
+    }
+    document.body.classList.add('resizing-terminal')
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight })
   }, [lines, running])
+
+  const updateSuggestions = (value: string): void => {
+    const tokenMatch = value.match(/([^\s]*)$/)
+    const token = tokenMatch?.[1] ?? ''
+    const isPathCommand = /^(cd|sl|set-location)\s/i.test(value)
+    const hasPathSeparator = /[\\/]/.test(token)
+    if (isPathCommand || hasPathSeparator) {
+      const separator = Math.max(token.lastIndexOf('\\'), token.lastIndexOf('/'))
+      const directoryPrefix = separator >= 0 ? token.slice(0, separator + 1) : ''
+      const namePrefix = (separator >= 0 ? token.slice(separator + 1) : token).toLowerCase()
+      const base = value.slice(0, value.length - token.length)
+      const matched = entries
+        .filter((entry) => entry.name.toLowerCase().startsWith(namePrefix))
+        .filter((entry) => (isPathCommand ? entry.isDirectory : true))
+        .slice(0, 12)
+        .map<Suggestion>((entry) => ({
+          value: `${base}${directoryPrefix}${entry.name}${entry.isDirectory ? '\\' : ''}`,
+          label: entry.name,
+          hint: entry.isDirectory ? '文件夹' : '文件'
+        }))
+      setSuggestions(matched)
+      setSuggestIndex(0)
+      return
+    }
+
+    const needle = value.trim().toLowerCase()
+    if (!needle) {
+      setSuggestions([])
+      return
+    }
+    const commands = [...new Set([...history.slice().reverse(), ...COMMANDS])]
+      .filter((command) => command.toLowerCase().startsWith(needle))
+      .slice(0, 8)
+      .map<Suggestion>((command) => ({ value: command, label: command, hint: '命令' }))
+    setSuggestions(commands)
+    setSuggestIndex(0)
+  }
+
+  const applySuggestion = (suggestion: Suggestion): void => {
+    setInput(suggestion.value)
+    setSuggestions([])
+    setSuggestIndex(0)
+    inputRef.current?.focus()
+  }
 
   const append = (entry: TerminalLine): void => {
     setLines((previous) => [...previous, entry])
@@ -91,10 +210,52 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
     }
   }
 
+  const copyOutput = (): void => {
+    const text = lines.map((line) => line.text).join('\r\n')
+    void window.trove.copyText(text)
+  }
+
+  const pasteClipboard = async (): Promise<void> => {
+    const text = await window.trove.readClipboard()
+    if (!text) return
+    setInput((previous) => previous + text.replace(/\r?\n/g, ' '))
+    inputRef.current?.focus()
+  }
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
+      inputRef.current?.focus()
+      return
+    }
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'c') {
+      event.preventDefault()
+      copyOutput()
+      return
+    }
     if (event.key === 'Enter') {
       event.preventDefault()
       void run()
+      return
+    }
+    if (event.key === 'Tab' && suggestions.length > 0) {
+      event.preventDefault()
+      applySuggestion(suggestions[Math.min(suggestIndex, suggestions.length - 1)])
+      return
+    }
+    if (event.key === 'Escape') {
+      setSuggestions([])
+      return
+    }
+    if (event.key === 'ArrowDown' && suggestions.length > 0) {
+      event.preventDefault()
+      setSuggestIndex((previous) => (previous + 1) % suggestions.length)
+      return
+    }
+    if (event.key === 'ArrowUp' && suggestions.length > 0) {
+      event.preventDefault()
+      setSuggestIndex(
+        (previous) => (previous - 1 + suggestions.length) % suggestions.length
+      )
       return
     }
     if (event.key === 'ArrowUp' && history.length > 0) {
@@ -117,7 +278,12 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
   }
 
   return (
-    <section className="terminal-panel" aria-label="终端">
+    <section
+      className="terminal-panel"
+      aria-label="终端"
+      style={{ height, flexBasis: height }}
+    >
+      <div className="terminal-resizer" onPointerDown={startResize} title="拖动调整终端高度" />
       <div className="terminal-head">
         <div className="terminal-title">
           <SquareTerminal size={14} strokeWidth={1.8} />
@@ -125,6 +291,22 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
           <span className="terminal-cwd" title={cwd}>{cwd}</span>
         </div>
         <div className="terminal-actions">
+          <button
+            className="icon-action"
+            onClick={copyOutput}
+            aria-label="复制终端输出"
+            data-tip="复制输出"
+          >
+            <Copy size={13} strokeWidth={1.7} />
+          </button>
+          <button
+            className="icon-action"
+            onClick={() => void pasteClipboard()}
+            aria-label="粘贴到终端"
+            data-tip="粘贴"
+          >
+            <ClipboardPaste size={13} strokeWidth={1.7} />
+          </button>
           <button
             className="icon-action"
             onClick={() => setLines([])}
@@ -150,13 +332,38 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
         <span className="terminal-prompt">PS {cwd}&gt;</span>
         <input
           className="terminal-input"
+          ref={inputRef}
           value={input}
-          onChange={(event) => setInput(event.target.value)}
+          onChange={(event) => {
+            setInput(event.target.value)
+            updateSuggestions(event.target.value)
+          }}
           onKeyDown={onKeyDown}
-          placeholder="输入命令，Enter 执行，↑↓ 历史"
+          onFocus={() => updateSuggestions(input)}
+          onBlur={() => {
+            window.setTimeout(() => setSuggestions([]), 120)
+          }}
+          placeholder="输入命令，Tab 补全，↑↓ 历史"
           spellCheck={false}
           autoFocus
         />
+        {suggestions.length > 0 ? (
+          <div className="terminal-suggest">
+            {suggestions.map((suggestion, index) => (
+              <button
+                key={`${suggestion.hint}-${suggestion.value}`}
+                className={`terminal-suggest-row ${index === suggestIndex ? 'active' : ''}`}
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  applySuggestion(suggestion)
+                }}
+              >
+                <span className="terminal-suggest-label">{suggestion.label}</span>
+                <span className="terminal-suggest-hint">{suggestion.hint}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
     </section>
   )

@@ -21,6 +21,7 @@ import type {
   ViewMode
 } from '../../../shared/types'
 import { sortEntries } from '../lib/format'
+import { filterEntries } from '../lib/search'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 import { Explorer } from './Explorer'
 
@@ -138,10 +139,10 @@ export function SecondaryPane({
     const visible = (listing?.entries ?? []).filter(
       (entry) => showHidden || (!entry.isHidden && !entry.isSystem)
     )
-    const filtered = query
-      ? visible.filter((entry) => entry.name.toLowerCase().includes(query.toLowerCase()))
-      : visible
-    return sortEntries(filtered, sort, sizes)
+    const filtered = query.trim()
+      ? filterEntries(visible, query)
+      : sortEntries(visible, sort, sizes)
+    return filtered
   }, [listing, query, showHidden, sort, sizes])
 
   const selectedEntries = useMemo(
