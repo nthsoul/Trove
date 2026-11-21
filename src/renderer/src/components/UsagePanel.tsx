@@ -1,0 +1,142 @@
+import { useEffect, useState } from 'react'
+import { ChevronLeft, HardDrive, X } from 'lucide-react'
+import type { DiskUsageNode, DiskUsageResult } from '../../../shared/types'
+import { formatBytes } from '../lib/format'
+
+interface UsagePanelProps {
+  rootPath: string
+  onClose: () => void
+}
+
+const BAR_COLORS = ['#2f6b58', '#7d8f6a', '#b08d57', '#8c6f5a', '#5f7f8f', '#9b6b6b']
+
+export function UsagePanel({ rootPath, onClose }: UsagePanelProps) {
+  const [result, setResult] = useState<DiskUsageResult | null>(null)
+  const [node, setNode] = useState<DiskUsageNode | null>(null)
+  const [stack, setStack] = useState<DiskUsageNode[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    setLoading(true)
+    setError(null)
+    void window.trove
+      .scanDiskUsage(rootPath)
+      .then((next) => {
+        if (!alive) return
+        setResult(next)
+        setNode(next.root)
+        setStack([])
+      })
+      .catch((reason: Error) => {
+        if (alive) setError(reason.message)
+      })
+      .finally(() => {
+        if (alive) setLoading(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [rootPath])
+
+  const drill = (child: DiskUsageNode): void => {
+    if (!child.isDirectory || !child.children) return
+    setStack((previous) => [...previous, node ?? child])
+    setNode(child)
+  }
+  const back = (): void => {
+    if (stack.length === 0) return
+    const previous = stack[stack.length - 1]
+    setStack((items) => items.slice(0, -1))
+    setNode(previous)
+  }
+
+  const total = node?.size ?? result?.totalBytes ?? 0
+  const children = (node?.children ?? []).filter((child) => child.size > 0).slice(0, 18)
+
+  return (
+    <div className="usage-overlay" onClick={onClose}>
+      <div className="usage-panel" onClick={(event) => event.stopPropagation()}>
+        <div className="usage-head">
+          <div className="usage-heading">
+            <span className="usage-icon">
+              <HardDrive size={16} strokeWidth={1.7} />
+            </span>
+            <div>
+              <div className="usage-title">磁盘占用分析</div>
+              <div className="usage-path" title={node?.path ?? rootPath}>
+                {node?.path ?? rootPath}
+              </div>
+            </div>
+          </div>
+          <div className="usage-actions">
+            <button
+              className="icon-action"
+              onClick={back}
+              disabled={stack.length === 0}
+              aria-label="返回上一级"
+              data-tip="返回"
+            >
+              <ChevronLeft size={15} strokeWidth={1.8} />
+            </button>
+            <button className="icon-action" onClick={onClose} aria-label="关闭">
+              <X size={15} strokeWidth={1.8} />
+            </button>
+          </div>
+        </div>
+
+        {loading ? <div className="usage-state">正在扫描…大文件夹可能需要几秒</div> : null}
+        {error ? <div className="usage-state error">{error}</div> : null}
+        {!loading && !error && node ? (
+          <>
+            <div className="usage-summary">
+              <div>
+                <span className="usage-number">{formatBytes(total)}</span>
+                <span className="usage-label">当前目录</span>
+              </div>
+              <div className="usage-facts">
+                {result?.totalFiles.toLocaleString()} 个文件 · {result?.totalFolders.toLocaleString()}{' '}
+                个文件夹
+                {result?.truncated ? ' · 已截断超大目录' : ''}
+              </div>
+            </div>
+
+            <div className="usage-bars">
+              {children.length === 0 ? <div className="usage-state">没有可分析的内容</div> : null}
+              {children.map((child, index) => {
+                const percent = total > 0 ? (child.size / total) * 100 : 0
+                return (
+                  <button
+                    key={child.path}
+                    className={`usage-row ${child.isDirectory ? 'is-dir' : ''}`}
+                    onClick={() => drill(child)}
+                    disabled={!child.isDirectory || !child.children}
+                    title={child.path}
+                  >
+                    <span
+                      className="usage-dot"
+                      style={{ background: BAR_COLORS[index % BAR_COLORS.length] }}
+                    />
+                    <span className="usage-row-name">{child.name}</span>
+                    <span className="usage-bar">
+                      <span
+                        className="usage-bar-fill"
+                        style={{
+                          width: `${Math.max(percent, 0.5)}%`,
+                          background: BAR_COLORS[index % BAR_COLORS.length]
+                        }}
+                      />
+                    </span>
+                    <span className="usage-row-size">{formatBytes(child.size)}</span>
+                    <span className="usage-percent">{percent.toFixed(1)}%</span>
+                  </button>
+                )
+              })}
+            </div>
+          </>
+        ) : null}
+      </div>
+    </div>
+  )
+}

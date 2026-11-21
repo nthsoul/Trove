@@ -4,14 +4,17 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Columns2,
   Eye,
   EyeOff,
   LayoutGrid,
   PanelRight,
   Pencil,
+  PieChart,
   RefreshCw,
   Rows3,
   Search,
+  SquareTerminal,
   X
 } from 'lucide-react'
 import type { ViewMode } from '../../../shared/types'
@@ -27,6 +30,8 @@ interface CommandBarProps {
   view: ViewMode
   detailsOpen: boolean
   showHidden: boolean
+  splitOpen: boolean
+  terminalOpen: boolean
   searchRef: RefObject<HTMLInputElement | null>
   addressFocusToken: number
   onBack: () => void
@@ -38,6 +43,9 @@ interface CommandBarProps {
   onViewChange: (view: ViewMode) => void
   onToggleDetails: () => void
   onToggleHidden: () => void
+  onToggleSplit: () => void
+  onToggleUsage: () => void
+  onToggleTerminal: () => void
 }
 
 export function CommandBar({
@@ -50,6 +58,8 @@ export function CommandBar({
   view,
   detailsOpen,
   showHidden,
+  splitOpen,
+  terminalOpen,
   searchRef,
   addressFocusToken,
   onBack,
@@ -60,7 +70,10 @@ export function CommandBar({
   onQueryChange,
   onViewChange,
   onToggleDetails,
-  onToggleHidden
+  onToggleHidden,
+  onToggleSplit,
+  onToggleUsage,
+  onToggleTerminal
 }: CommandBarProps) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(path)
@@ -89,7 +102,7 @@ export function CommandBar({
   }, [editing])
 
   const crumbs = buildBreadcrumbs(path)
-  const MAX_VISIBLE = 7
+  const MAX_VISIBLE = splitOpen ? 3 : 7
   const visibleCrumbs =
     crumbs.length <= MAX_VISIBLE
       ? crumbs
@@ -303,6 +316,35 @@ export function CommandBar({
         ) : (
           <EyeOff size={16} strokeWidth={1.7} />
         )}
+      </button>
+
+      <button
+        className={`nav-button ${splitOpen ? 'active-soft' : ''}`}
+        onClick={onToggleSplit}
+        data-tip={splitOpen ? '关闭双栏分屏' : '双栏分屏'}
+        aria-label={splitOpen ? '关闭双栏分屏' : '打开双栏分屏'}
+        aria-pressed={splitOpen}
+      >
+        <Columns2 size={16} strokeWidth={1.7} />
+      </button>
+
+      <button
+        className="nav-button"
+        onClick={onToggleUsage}
+        data-tip="磁盘占用分析"
+        aria-label="磁盘占用分析"
+      >
+        <PieChart size={16} strokeWidth={1.7} />
+      </button>
+
+      <button
+        className={`nav-button ${terminalOpen ? 'active-soft' : ''}`}
+        onClick={onToggleTerminal}
+        data-tip={terminalOpen ? '关闭终端面板' : '终端面板'}
+        aria-label={terminalOpen ? '关闭终端面板' : '打开终端面板'}
+        aria-pressed={terminalOpen}
+      >
+        <SquareTerminal size={16} strokeWidth={1.7} />
       </button>
 
       <button

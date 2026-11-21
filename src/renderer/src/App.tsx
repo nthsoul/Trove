@@ -30,6 +30,7 @@ import type {
   QuickAccessItem,
   WindowStateInfo
 } from '../../shared/types'
+import { ArchivePanel } from './components/ArchivePanel'
 import { CommandBar } from './components/CommandBar'
 import { ContextMenu, type MenuEntry } from './components/ContextMenu'
 import { DetailsPane } from './components/DetailsPane'
@@ -37,10 +38,13 @@ import { Explorer } from './components/Explorer'
 import { DeleteDialog, NewFolderDialog, RenameDialog } from './components/FileDialogs'
 import { SettingsPanel } from './components/SettingsPanel'
 import { Sidebar } from './components/Sidebar'
+import { SplitPane } from './components/SplitPane'
 import { StatusBar } from './components/StatusBar'
 import { TabBar } from './components/TabBar'
+import { TerminalPanel } from './components/TerminalPanel'
 import { TitleBar } from './components/TitleBar'
 import { Toast, type ToastMessage } from './components/Toast'
+import { UsagePanel } from './components/UsagePanel'
 import {
   basenamePath,
   cleanError,
@@ -63,6 +67,18 @@ const DEFAULT_SETTINGS: AppSettings = {
   lastPath: null,
   windowBounds: null
 }
+
+const ARCHIVE_EXTENSIONS = new Set([
+  '.zip',
+  '.7z',
+  '.rar',
+  '.tar',
+  '.gz',
+  '.bz2',
+  '.xz',
+  '.iso',
+  '.cab'
+])
 
 interface ExplorerTab {
   id: string
@@ -166,6 +182,11 @@ export default function App() {
   const [openWithMenu, setOpenWithMenu] = useState<ContextState | null>(null)
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [splitOpen, setSplitOpen] = useState(false)
+  const [splitPath, setSplitPath] = useState('')
+  const [terminalOpen, setTerminalOpen] = useState(false)
+  const [usageOpen, setUsageOpen] = useState(false)
+  const [archivePath, setArchivePath] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [addressToken, setAddressToken] = useState(0)
 
@@ -741,6 +762,10 @@ export default function App() {
         navigate(entry.path)
         return
       }
+      if (ARCHIVE_EXTENSIONS.has(entry.ext.toLowerCase())) {
+        setArchivePath(entry.path)
+        return
+      }
       const result = await window.trove.openPath(entry.path)
       if (!result.ok) showToast(result.error ?? '无法打开这个文件。', 'error')
     },
@@ -1277,6 +1302,11 @@ export default function App() {
         }))
     : []
 
+  const toggleSplit = useCallback((): void => {
+    if (!splitOpen) setSplitPath(displayPath || currentPath)
+    setSplitOpen((previous) => !previous)
+  }, [currentPath, displayPath, splitOpen])
+
   return (
     <div className={`app ${windowState.isPinned ? 'window-pinned' : ''}`}>
       <TitleBar
@@ -1312,7 +1342,7 @@ export default function App() {
         onCloseOthers={closeOtherTabs}
       />
 
-      <div className="workspace">
+      <div className={`workspace ${splitOpen ? 'with-split' : ''}`}>
         <Sidebar
           quickAccess={quickAccess}
           pinnedFolders={settings.pinnedFolders}
@@ -1330,7 +1360,7 @@ export default function App() {
           }}
         />
 
-        <main className="content">
+        <main className={`content ${terminalOpen ? 'with-terminal' : ''}`}>
           <CommandBar
             path={displayPath}
             canGoBack={historyIndex > 0}
@@ -1341,6 +1371,8 @@ export default function App() {
             view={settings.view}
             detailsOpen={settings.detailsPane}
             showHidden={settings.showHidden}
+            splitOpen={splitOpen}
+            terminalOpen={terminalOpen}
             searchRef={searchRef}
             addressFocusToken={addressToken}
             onBack={() => goHistory(historyIndex - 1)}
@@ -1356,6 +1388,9 @@ export default function App() {
             onViewChange={(view) => updateSettings({ view })}
             onToggleDetails={() => updateSettings({ detailsPane: !settings.detailsPane })}
             onToggleHidden={toggleHidden}
+            onToggleSplit={toggleSplit}
+            onToggleUsage={() => setUsageOpen(true)}
+            onToggleTerminal={() => setTerminalOpen((previous) => !previous)}
           />
 
           <div className="stage">
@@ -1402,7 +1437,7 @@ export default function App() {
             />
 
             <DetailsPane
-              open={settings.detailsPane}
+              open={settings.detailsPane && !splitOpen}
               listing={listing}
               selected={selectedEntries}
               sizes={sizes}
@@ -1429,7 +1464,22 @@ export default function App() {
             hiddenCount={hiddenCount}
             showHidden={settings.showHidden}
           />
+
+          {terminalOpen ? (
+            <TerminalPanel
+              initialCwd={displayPath || currentPath}
+              onClose={() => setTerminalOpen(false)}
+            />
+          ) : null}
         </main>
+
+        {splitOpen && splitPath ? (
+          <SplitPane
+            key={splitPath}
+            initialPath={splitPath}
+            onClose={() => setSplitOpen(false)}
+          />
+        ) : null}
       </div>
 
       {contextMenu ? (
@@ -1482,6 +1532,14 @@ export default function App() {
           onSubmit={submitDelete}
           onForceSubmit={submitForceDelete}
         />
+      ) : null}
+
+      {usageOpen ? (
+        <UsagePanel rootPath={displayPath} onClose={() => setUsageOpen(false)} />
+      ) : null}
+
+      {archivePath ? (
+        <ArchivePanel path={archivePath} onClose={() => setArchivePath(null)} />
       ) : null}
 
       <Toast toast={toast} onDismiss={dismissToast} />

@@ -32,6 +32,7 @@ import {
 } from './fs-service'
 import { SettingsStore } from './settings'
 import { showNativeContextMenu } from './native-menu'
+import { extractArchive, listArchive, runTerminalCommand, scanDiskUsage } from './tools'
 import { listFolderOpeners, openFolderWith } from './openers'
 import { DARK_TITLEBAR, LIGHT_TITLEBAR, WindowManager, resolveExistingPath } from './windows'
 
@@ -297,6 +298,34 @@ function registerIpc(): void {
 
   ipcMain.handle('fs:copy-text', async (_event, text: string) => {
     clipboard.writeText(String(text ?? ''))
+  })
+
+  ipcMain.handle('tools:disk-usage', async (_event, target: string) => {
+    if (typeof target !== 'string' || !target) {
+      throw new Error('路径无效。')
+    }
+    return scanDiskUsage(target)
+  })
+
+  ipcMain.handle('tools:archive-list', async (_event, target: string) => {
+    if (typeof target !== 'string' || !target) {
+      throw new Error('路径无效。')
+    }
+    return listArchive(target)
+  })
+
+  ipcMain.handle('tools:archive-extract', async (_event, target: string, destination: string) => {
+    if (typeof target !== 'string' || typeof destination !== 'string') {
+      return { ok: false, error: '路径无效。' }
+    }
+    return extractArchive(target, destination)
+  })
+
+  ipcMain.handle('tools:terminal', async (_event, cwd: string, command: string) => {
+    if (typeof cwd !== 'string' || typeof command !== 'string') {
+      return { output: '参数无效。', cwd: '', code: 1 }
+    }
+    return runTerminalCommand(cwd, command)
   })
 
   ipcMain.handle('app:settings:update', async (_event, patch: Partial<AppSettings>) => {

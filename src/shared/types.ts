@@ -125,6 +125,44 @@ export interface SetThemeRequest {
   symbolColor: string
 }
 
+export interface DiskUsageNode {
+  name: string
+  path: string
+  size: number
+  isDirectory: boolean
+  children?: DiskUsageNode[]
+  error?: boolean
+}
+
+export interface DiskUsageResult {
+  root: DiskUsageNode
+  totalBytes: number
+  totalFiles: number
+  totalFolders: number
+  truncated: boolean
+}
+
+export interface ArchiveEntry {
+  path: string
+  name: string
+  isDirectory: boolean
+  size: number
+  mtimeMs: number
+}
+
+export interface ArchiveListing {
+  path: string
+  format: string
+  entries: ArchiveEntry[]
+  totalBytes: number
+}
+
+export interface TerminalResult {
+  output: string
+  cwd: string
+  code: number | null
+}
+
 export interface TroveApi {
   bootstrap(): Promise<Bootstrap>
   listDirectory(path: string): Promise<DirListing>
@@ -149,6 +187,10 @@ export interface TroveApi {
   renameEntry(request: RenameRequest): Promise<OperationResult>
   makeFolder(request: MakeFolderRequest): Promise<OperationResult>
   copyText(text: string): Promise<void>
+  scanDiskUsage(path: string): Promise<DiskUsageResult>
+  listArchive(path: string): Promise<ArchiveListing>
+  extractArchive(path: string, destination: string): Promise<OperationResult>
+  runTerminalCommand(cwd: string, command: string): Promise<TerminalResult>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
   refreshDrives(): Promise<DriveInfo[]>
   setPinned(pinned: boolean): Promise<WindowStateInfo>
