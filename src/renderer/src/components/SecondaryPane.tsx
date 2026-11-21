@@ -287,6 +287,7 @@ export function SecondaryPane({
   return (
     <section className="split-pane secondary-pane" aria-label="第二窗格" style={style}>
       <div className="secondary-toolbar">
+        <div className="secondary-row secondary-row-main">
         <button
           className="icon-action"
           onClick={() => goHistory(index - 1)}
@@ -327,6 +328,9 @@ export function SecondaryPane({
             spellCheck={false}
           />
         </label>
+        </div>
+
+        <div className="secondary-row secondary-row-tools">
         <div className="view-switch" role="group" aria-label="第二窗格视图">
           <button
             className={`view-button ${view === 'details' ? 'active' : ''}`}
@@ -354,6 +358,7 @@ export function SecondaryPane({
         <button className="icon-action" onClick={onClose} aria-label="关闭分屏" data-tip="关闭分屏">
           <X size={14} strokeWidth={1.7} />
         </button>
+        </div>
       </div>
 
       <div className="secondary-body">
@@ -407,6 +412,7 @@ export function SecondaryPane({
           onRename={() => void renameSelected()}
           onDelete={() => void removeSelected()}
           onCopyPath={copyPath}
+          columnStorageKey="trove.columnWidths.secondary.v1"
         />
       </div>
 

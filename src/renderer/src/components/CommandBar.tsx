@@ -124,7 +124,8 @@ export function CommandBar({
   }
 
   return (
-    <div className="commandbar">
+    <div className={`commandbar ${splitOpen ? 'compact' : ''}`}>
+      <div className="command-row command-row-main">
       <div className="nav-group">
         <button
           className="nav-button"
@@ -282,7 +283,9 @@ export function CommandBar({
           <kbd className="search-kbd">Ctrl F</kbd>
         )}
       </label>
+      </div>
 
+      <div className="command-row command-row-tools">
       <div className="view-switch" role="group" aria-label="视图">
         <button
           className={`view-button ${view === 'details' ? 'active' : ''}`}
@@ -365,6 +368,7 @@ export function CommandBar({
       >
         <RefreshCw size={15} strokeWidth={1.7} />
       </button>
+      </div>
     </div>
   )
 }

@@ -3626,3 +3626,96 @@ body.resizing-split {
   font-family: var(--font-data);
   font-size: 9.5px;
 }
+
+/* Two-row toolbar while split, so controls never overflow into the other pane. */
+.command-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.command-row-main {
+  flex: 1;
+}
+
+.command-row-tools {
+  flex: 0 0 auto;
+}
+
+.commandbar.compact {
+  height: 96px;
+  flex: 0 0 96px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 8px;
+}
+
+.commandbar.compact .command-row {
+  width: 100%;
+  flex: 0 0 32px;
+  gap: 5px;
+}
+
+.commandbar.compact .command-row-tools {
+  justify-content: flex-start;
+}
+
+.commandbar.compact .search-box {
+  width: 170px;
+  flex: 0 0 170px;
+}
+
+.commandbar.compact .command-spacer {
+  min-width: 2px;
+}
+
+.secondary-toolbar {
+  height: 96px;
+  flex: 0 0 96px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 8px;
+}
+
+.secondary-row {
+  display: flex;
+  min-width: 0;
+  height: 32px;
+  flex: 0 0 32px;
+  align-items: center;
+  gap: 4px;
+}
+
+.secondary-row-main {
+  width: 100%;
+}
+
+.secondary-row-tools {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* Allow columns to extend past the pane; header and rows scroll together. */
+.list-head {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.list-head::-webkit-scrollbar {
+  display: none;
+}
+
+.rows-scroll {
+  overflow-x: auto;
+}
+
+.rows-spacer,
+.file-row {
+  min-width: max-content;
+}

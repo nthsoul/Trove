@@ -44,19 +44,19 @@ const DEFAULT_COLUMN_WIDTHS: Omit<ColumnWidths, 'name'> = {
   size: 108
 }
 const COLUMN_LIMITS: Record<ColumnKey, { min: number; max: number }> = {
-  name: { min: 130, max: 1100 },
-  date: { min: 82, max: 240 },
-  type: { min: 62, max: 200 },
-  size: { min: 70, max: 200 }
+  name: { min: 130, max: 2000 },
+  date: { min: 82, max: 420 },
+  type: { min: 62, max: 360 },
+  size: { min: 70, max: 360 }
 }
 
 function clampColumnWidth(key: ColumnKey, value: number): number {
   return Math.min(COLUMN_LIMITS[key].max, Math.max(COLUMN_LIMITS[key].min, value))
 }
 
-function loadColumnWidths(): ColumnWidths | null {
+function loadColumnWidths(storageKey: string): ColumnWidths | null {
   try {
-    const raw = window.localStorage.getItem(COLUMN_STORAGE_KEY)
+    const raw = window.localStorage.getItem(storageKey)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<ColumnWidths>
     if (
@@ -113,6 +113,7 @@ interface ExplorerProps {
   onRename: () => void
   onDelete: () => void
   onCopyPath: () => void
+  columnStorageKey?: string
 }
 
 interface RowProps {
@@ -409,7 +410,8 @@ export function Explorer(props: ExplorerProps) {
     onNewFolder,
     onRename,
     onDelete,
-    onCopyPath
+    onCopyPath,
+    columnStorageKey = COLUMN_STORAGE_KEY
   } = props
 
   const rowsRef = useRef<HTMLDivElement>(null)
@@ -421,7 +423,9 @@ export function Explorer(props: ExplorerProps) {
   const [viewportHeight, setViewportHeight] = useState(600)
   const [gridRoot, setGridRoot] = useState<HTMLElement | null>(null)
   const [headerWidth, setHeaderWidth] = useState(0)
-  const [columnWidths, setColumnWidths] = useState<ColumnWidths | null>(() => loadColumnWidths())
+  const [columnWidths, setColumnWidths] = useState<ColumnWidths | null>(() =>
+    loadColumnWidths(columnStorageKey)
+  )
 
   const anchorIndex = useMemo(() => {
     if (!anchorPath) return -1
@@ -472,7 +476,7 @@ export function Explorer(props: ExplorerProps) {
   useEffect(() => {
     if (!columnWidths) return
     try {
-      window.localStorage.setItem(COLUMN_STORAGE_KEY, JSON.stringify(columnWidths))
+      window.localStorage.setItem(columnStorageKey, JSON.stringify(columnWidths))
     } catch {
       // Column persistence is a convenience; ignore quota/privacy failures.
     }
@@ -493,20 +497,18 @@ export function Explorer(props: ExplorerProps) {
   }, [columnWidths, headerWidth])
 
   useEffect(() => {
-    if (!columnWidths || !headerWidth) return
+    if (columnWidths || headerWidth <= 0) return
     const fixed =
-      columnWidths.date +
-      columnWidths.type +
-      columnWidths.size +
+      DEFAULT_COLUMN_WIDTHS.date +
+      DEFAULT_COLUMN_WIDTHS.type +
+      DEFAULT_COLUMN_WIDTHS.size +
       COLUMN_ACTION_WIDTH +
       COLUMN_GAP * 4
-    const maxName = headerWidth - fixed
-    if (columnWidths.name > maxName) {
-      setColumnWidths((previous) =>
-        previous ? { ...previous, name: Math.max(COLUMN_LIMITS.name.min, maxName) } : previous
-      )
-    }
-  }, [headerWidth, columnWidths])
+    setColumnWidths({
+      name: Math.max(COLUMN_LIMITS.name.min, headerWidth - fixed),
+      ...DEFAULT_COLUMN_WIDTHS
+    })
+  }, [columnWidths, headerWidth])
 
   const beginColumnResize = (
     event: ReactPointerEvent<HTMLSpanElement>,
@@ -521,26 +523,7 @@ export function Explorer(props: ExplorerProps) {
 
     const move = (moveEvent: PointerEvent): void => {
       const delta = moveEvent.clientX - startX
-      let nextWidth = clampColumnWidth(key, startWidth + delta)
-      if (headerWidth > 0) {
-        const otherFixed =
-          key === 'name'
-            ? startWidths.date +
-              startWidths.type +
-              startWidths.size +
-              COLUMN_ACTION_WIDTH +
-              COLUMN_GAP * 4
-            : COLUMN_LIMITS.name.min +
-              (key === 'date' ? 0 : startWidths.date) +
-              (key === 'type' ? 0 : startWidths.type) +
-              (key === 'size' ? 0 : startWidths.size) +
-              COLUMN_ACTION_WIDTH +
-              COLUMN_GAP * 4
-        nextWidth = Math.min(
-          nextWidth,
-          Math.max(COLUMN_LIMITS[key].min, headerWidth - otherFixed)
-        )
-      }
+      const nextWidth = clampColumnWidth(key, startWidth + delta)
       const next: ColumnWidths = { ...startWidths, [key]: nextWidth }
       if (key !== 'name') {
         const applied = nextWidth - startWidth
@@ -561,7 +544,7 @@ export function Explorer(props: ExplorerProps) {
     event.preventDefault()
     event.stopPropagation()
     try {
-      window.localStorage.removeItem(COLUMN_STORAGE_KEY)
+      window.localStorage.removeItem(columnStorageKey)
     } catch {
       // Ignore storage failures.
     }
@@ -750,7 +733,11 @@ export function Explorer(props: ExplorerProps) {
       {loading ? <div className="load-line" aria-hidden="true" /> : null}
       {view === 'details' ? (
         <>
-          <div className="list-head" role="row" ref={headerRef}>
+          <div className="list-head" role="row" ref={headerRef}
+            onScroll={(event) => {
+              if (rowsRef.current) rowsRef.current.scrollLeft = event.currentTarget.scrollLeft
+            }}
+          >
             <button
               className={`column-name ${sort.key === 'name' ? 'sorted' : ''}`}
               onClick={() => onSort('name')}
@@ -866,7 +853,12 @@ export function Explorer(props: ExplorerProps) {
             role="listbox"
             aria-multiselectable="true"
             tabIndex={0}
-            onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+            onScroll={(event) => {
+              setScrollTop(event.currentTarget.scrollTop)
+              if (headerRef.current) {
+                headerRef.current.scrollLeft = event.currentTarget.scrollLeft
+              }
+            }}
             onKeyDown={handleKeyDown}
             onClick={() => {
               onClearSelection()
