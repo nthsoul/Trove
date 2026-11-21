@@ -1,5 +1,6 @@
 {
   "name": "trove-file-browser",
+  "productName": "Trove",
   "version": "1.0.0",
   "description": "Trove — 一个安静、精致的 Windows 文件浏览器",
   "main": "./out/main/index.js",
