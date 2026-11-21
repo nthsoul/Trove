@@ -30,7 +30,6 @@ import type {
   QuickAccessItem,
   WindowStateInfo
 } from '../../shared/types'
-import { ArchivePanel } from './components/ArchivePanel'
 import { CommandBar } from './components/CommandBar'
 import { ContextMenu, type MenuEntry } from './components/ContextMenu'
 import { DetailsPane } from './components/DetailsPane'
@@ -67,18 +66,6 @@ const DEFAULT_SETTINGS: AppSettings = {
   lastPath: null,
   windowBounds: null
 }
-
-const ARCHIVE_EXTENSIONS = new Set([
-  '.zip',
-  '.7z',
-  '.rar',
-  '.tar',
-  '.gz',
-  '.bz2',
-  '.xz',
-  '.iso',
-  '.cab'
-])
 
 interface ExplorerTab {
   id: string
@@ -186,7 +173,6 @@ export default function App() {
   const [splitPath, setSplitPath] = useState('')
   const [terminalOpen, setTerminalOpen] = useState(false)
   const [usageOpen, setUsageOpen] = useState(false)
-  const [archivePath, setArchivePath] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [addressToken, setAddressToken] = useState(0)
 
@@ -760,10 +746,6 @@ export default function App() {
     async (entry: FsEntry): Promise<void> => {
       if (entry.isDirectory) {
         navigate(entry.path)
-        return
-      }
-      if (ARCHIVE_EXTENSIONS.has(entry.ext.toLowerCase())) {
-        setArchivePath(entry.path)
         return
       }
       const result = await window.trove.openPath(entry.path)
@@ -1536,10 +1518,6 @@ export default function App() {
 
       {usageOpen ? (
         <UsagePanel rootPath={displayPath} onClose={() => setUsageOpen(false)} />
-      ) : null}
-
-      {archivePath ? (
-        <ArchivePanel path={archivePath} onClose={() => setArchivePath(null)} />
       ) : null}
 
       <Toast toast={toast} onDismiss={dismissToast} />

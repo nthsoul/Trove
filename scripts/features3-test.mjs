@@ -56,17 +56,7 @@ await page.waitForFunction(() =>
 assert.match(await page.locator('.terminal-panel').innerText(), /hello-trove/)
 await page.screenshot({ path: join(shots, 'terminal-panel.png') })
 
-// Archive browsing
-await page.locator('.file-row', { hasText: '示例压缩包.zip' }).dblclick()
-await page.waitForSelector('.archive-panel')
-await page.waitForFunction(
-  () => !document.querySelector('.archive-panel')?.textContent?.includes('正在读取压缩包')
-)
-const archiveText = await page.locator('.archive-panel').innerText()
-assert.match(archiveText, /2026_计划\.md/)
-assert.match(archiveText, /阅读清单\.txt/)
-await page.screenshot({ path: join(shots, 'archive-panel.png') })
-await page.locator('.archive-head button[aria-label="关闭"]').click()
+// Archive browsing removed.
 
 assert.deepEqual(errors, [])
 console.log('four features test passed')

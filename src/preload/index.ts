@@ -1,7 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
   AppSettings,
-  ArchiveListing,
   Bootstrap,
   DirListing,
   DiskUsageResult,
@@ -54,10 +53,6 @@ const api: TroveApi = {
   copyText: (text) => ipcRenderer.invoke('fs:copy-text', text) as Promise<void>,
   scanDiskUsage: (path) =>
     ipcRenderer.invoke('tools:disk-usage', path) as Promise<DiskUsageResult>,
-  listArchive: (path) =>
-    ipcRenderer.invoke('tools:archive-list', path) as Promise<ArchiveListing>,
-  extractArchive: (path, destination) =>
-    ipcRenderer.invoke('tools:archive-extract', path, destination) as Promise<OperationResult>,
   runTerminalCommand: (cwd, command) =>
     ipcRenderer.invoke('tools:terminal', cwd, command) as Promise<TerminalResult>,
   updateSettings: (patch: Partial<AppSettings>) =>

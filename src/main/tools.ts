@@ -1,28 +1,15 @@
 import { execFile } from 'node:child_process'
-import { existsSync, promises as fs } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { promises as fs } from 'node:fs'
+import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import type {
-  ArchiveEntry,
-  ArchiveListing,
   DiskUsageNode,
   DiskUsageResult,
-  OperationResult,
   TerminalResult
 } from '../shared/types'
 
 const execFileAsync = promisify(execFile)
 const MAX_USAGE_NODES = 60000
-
-function sevenZipPath(): string | null {
-  const candidates = [
-    join(process.env.ProgramFiles ?? 'C:\\Program Files', '7-Zip', '7z.exe'),
-    join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', '7-Zip', '7z.exe'),
-    'D:\\00_InstallPath\\7-Zip\\7z.exe',
-    'C:\\Program Files\\7-Zip\\7z.exe'
-  ]
-  return candidates.find((candidate) => existsSync(candidate)) ?? null
-}
 
 export async function scanDiskUsage(rootPath: string): Promise<DiskUsageResult> {
   let totalFiles = 0
@@ -95,80 +82,6 @@ export async function scanDiskUsage(rootPath: string): Promise<DiskUsageResult> 
     totalFiles,
     totalFolders,
     truncated
-  }
-}
-
-function parse7zListing(path: string, stdout: string): ArchiveListing {
-  const entries: ArchiveEntry[] = []
-  let current: Record<string, string> = {}
-
-  const flush = (): void => {
-    const entryPath = current.Path
-    if (entryPath) {
-      const isDirectory = current.Folder === '+'
-      const size = Number.parseInt(current.Size ?? '0', 10) || 0
-      if (!(entryPath === path && isDirectory)) {
-        entries.push({
-          path: entryPath,
-          name: entryPath.replace(/\\/g, '/').split('/').filter(Boolean).pop() ?? entryPath,
-          isDirectory,
-          size,
-          mtimeMs: current.Modified ? Date.parse(current.Modified) || 0 : 0
-        })
-      }
-    }
-    current = {}
-  }
-
-  for (const line of stdout.split(/\r?\n/)) {
-    if (!line.trim()) {
-      flush()
-      continue
-    }
-    const separator = line.indexOf(' = ')
-    if (separator > 0) {
-      current[line.slice(0, separator)] = line.slice(separator + 3)
-    }
-  }
-  flush()
-
-  return {
-    path,
-    format: extname(path).replace('.', '').toUpperCase() || 'ARCHIVE',
-    entries,
-    totalBytes: entries.reduce((sum, entry) => sum + (entry.isDirectory ? 0 : entry.size), 0)
-  }
-}
-
-export async function listArchive(path: string): Promise<ArchiveListing> {
-  const sevenZip = sevenZipPath()
-  if (!sevenZip) {
-    throw new Error('没有找到 7-Zip，无法浏览压缩包。')
-  }
-  const { stdout } = await execFileAsync(sevenZip, ['l', '-slt', '-sccUTF-8', '-ba', '--', path], {
-    windowsHide: true,
-    timeout: 30000,
-    maxBuffer: 20 * 1024 * 1024
-  })
-  return parse7zListing(path, stdout)
-}
-
-export async function extractArchive(
-  path: string,
-  destination: string
-): Promise<OperationResult> {
-  const sevenZip = sevenZipPath()
-  if (!sevenZip) return { ok: false, error: '没有找到 7-Zip，无法解压。' }
-  try {
-    await fs.mkdir(destination, { recursive: true })
-    await execFileAsync(sevenZip, ['x', '-y', '-sccUTF-8', `-o${destination}`, '--', path], {
-      windowsHide: true,
-      timeout: 120000,
-      maxBuffer: 20 * 1024 * 1024
-    })
-    return { ok: true, path: destination }
-  } catch (error) {
-    return { ok: false, error: (error as Error).message }
   }
 }
 
