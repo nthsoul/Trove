@@ -35,6 +35,10 @@ const api: TroveApi = {
   onWindowState: (callback) => subscribe<WindowStateInfo>('window:state', callback),
   onSystemTheme: (callback) => subscribe<boolean>('theme:system', callback),
   openPath: (path) => ipcRenderer.invoke('fs:open', path) as Promise<OperationResult>,
+  openFolderWith: (path, openerId) =>
+    ipcRenderer.invoke('fs:open-folder-with', path, openerId) as Promise<OperationResult>,
+  showNativeContextMenu: (path) =>
+    ipcRenderer.invoke('shell:native-context-menu', path) as Promise<OperationResult>,
   revealPath: (path) => ipcRenderer.invoke('fs:reveal', path) as Promise<void>,
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url) as Promise<void>,
   trashPaths: (paths) => ipcRenderer.invoke('fs:trash', paths) as Promise<OperationResult>,

@@ -1,23 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { MouseEvent as ReactMouseEvent } from 'react'
+import type { DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react'
 import {
+  Code2,
+  Command,
   Copy,
   ExternalLink,
   FolderOpen,
   FolderPlus,
   Info,
+  MoreHorizontal,
   PanelRight,
   Pencil,
   Pin,
   PinOff,
   RefreshCw,
   SquarePlus,
+  SquareTerminal,
+  Terminal,
   Trash2
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type {
   AppSettings,
   DirListing,
   DriveInfo,
+  FolderOpener,
   FsEntry,
   FolderSizeInfo,
   QuickAccessItem,
@@ -49,6 +56,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
   view: 'details',
   detailsPane: true,
+  showHidden: false,
   sort: { key: 'name', direction: 'asc' },
   pinnedFolders: [],
   recentFolders: [],
@@ -95,6 +103,26 @@ interface ContextState {
 const EMPTY_SELECTION = new Set<string>()
 const LIGHT_BG = '#f7f6f2'
 const DARK_BG = '#191b17'
+const FALLBACK_OPENER: FolderOpener = {
+  id: 'explorer',
+  label: '资源管理器',
+  kind: 'folder'
+}
+
+function openerIcon(kind: FolderOpener['kind']): LucideIcon {
+  switch (kind) {
+    case 'code':
+      return Code2
+    case 'terminal':
+      return SquareTerminal
+    case 'powershell':
+      return Terminal
+    case 'cmd':
+      return Command
+    default:
+      return FolderOpen
+  }
+}
 
 let tabCounter = 0
 
@@ -120,6 +148,7 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const [quickAccess, setQuickAccess] = useState<QuickAccessItem[]>([])
   const [drives, setDrives] = useState<DriveInfo[]>([])
+  const [folderOpeners, setFolderOpeners] = useState<FolderOpener[]>([])
   const [version, setVersion] = useState('1.0.0')
   const [tabs, setTabs] = useState<ExplorerTab[]>(() => [createTab()])
   const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0].id)
@@ -133,6 +162,7 @@ export default function App() {
     () => window.matchMedia('(prefers-color-scheme: dark)').matches
   )
   const [contextMenu, setContextMenu] = useState<ContextState | null>(null)
+  const [openWithMenu, setOpenWithMenu] = useState<ContextState | null>(null)
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [toast, setToast] = useState<ToastMessage | null>(null)
@@ -277,6 +307,7 @@ export default function App() {
         recentRef.current = boot.settings.recentFolders
         setQuickAccess(boot.quickAccess)
         setDrives(boot.drives)
+        setFolderOpeners(boot.folderOpeners)
         setVersion(boot.version)
         setWindowState(boot.window)
         setTabs((previous) =>
@@ -389,14 +420,22 @@ export default function App() {
     drives[0]?.path ??
     'C:\\'
 
+  const preferredOpener = folderOpeners[0] ?? FALLBACK_OPENER
+  const hiddenCount = (listing?.entries ?? []).filter(
+    (entry) => entry.isHidden || entry.isSystem
+  ).length
+
   const displayEntries = useMemo(() => {
     const source = listing?.entries ?? []
+    const visible = settings.showHidden
+      ? source
+      : source.filter((entry) => !entry.isHidden && !entry.isSystem)
     const needle = query.trim().toLowerCase()
     const filtered = needle
-      ? source.filter((entry) => entry.name.toLowerCase().includes(needle))
-      : source
+      ? visible.filter((entry) => entry.name.toLowerCase().includes(needle))
+      : visible
     return sortEntries(filtered, settings.sort, sizes)
-  }, [listing, query, settings.sort, sizes])
+  }, [listing, query, settings.sort, settings.showHidden, sizes])
 
   const selectedEntries = useMemo(
     () => displayEntries.filter((entry) => selection.has(entry.path)),
@@ -596,6 +635,12 @@ export default function App() {
     [updateActiveTab]
   )
 
+  const toggleHidden = useCallback((): void => {
+    updateSettings({ showHidden: !settings.showHidden })
+    setSelection(new Set())
+    setAnchorPath(null)
+  }, [setAnchorPath, setSelection, settings.showHidden, updateSettings])
+
   const refresh = useCallback(
     async (clearSizes = true): Promise<void> => {
       const tab = activeTab
@@ -703,6 +748,62 @@ export default function App() {
     [showToast]
   )
 
+  const launchFolderWith = useCallback(
+    (entry: FsEntry, openerId: string): void => {
+      if (!entry.isDirectory) return
+      void window.trove.openFolderWith(entry.path, openerId).then((result) => {
+        if (!result.ok) showToast(result.error ?? '无法用这个程序打开文件夹。', 'error')
+      })
+    },
+    [showToast]
+  )
+
+  const openPreferred = useCallback(
+    (entry: FsEntry): void => {
+      launchFolderWith(entry, preferredOpener.id)
+    },
+    [launchFolderWith, preferredOpener.id]
+  )
+
+  const showOpenWithMenu = useCallback(
+    (entry: FsEntry, event: ReactMouseEvent): void => {
+      if (!entry.isDirectory) return
+      event.preventDefault()
+      event.stopPropagation()
+      setContextMenu(null)
+      setOpenWithMenu({ x: event.clientX, y: event.clientY, entry })
+    },
+    []
+  )
+
+  const handleFolderDragStart = useCallback(
+    (entry: FsEntry, event: ReactDragEvent<HTMLElement>): void => {
+      if (!entry.isDirectory) {
+        event.preventDefault()
+        return
+      }
+      event.dataTransfer.effectAllowed = 'copy'
+      event.dataTransfer.setData('application/x-trove-folder', entry.path)
+      event.dataTransfer.setData('text/plain', entry.path)
+    },
+    []
+  )
+
+  const pinDroppedFolder = useCallback(
+    (path: string): void => {
+      if (!path) return
+      if (settings.pinnedFolders.some((item) => samePath(item, path))) {
+        showToast('这个文件夹已经固定')
+        return
+      }
+      const next = [...settings.pinnedFolders, path]
+      setSettings((previous) => ({ ...previous, pinnedFolders: next }))
+      void window.trove.updateSettings({ pinnedFolders: next })
+      showToast('已固定到边栏')
+    },
+    [settings.pinnedFolders, showToast]
+  )
+
   const togglePinned = useCallback(
     (path: string): void => {
       const exists = settings.pinnedFolders.some((item) => samePath(item, path))
@@ -803,6 +904,7 @@ export default function App() {
   const handleContextMenu = useCallback(
     (event: ReactMouseEvent, entry: FsEntry | null): void => {
       event.preventDefault()
+      setOpenWithMenu(null)
       if (entry) {
         if (!selection.has(entry.path)) {
           setSelection(new Set([entry.path]))
@@ -886,6 +988,11 @@ export default function App() {
         searchRef.current?.select()
         return
       }
+      if (mod && !event.shiftKey && event.key.toLowerCase() === 'h') {
+        event.preventDefault()
+        toggleHidden()
+        return
+      }
       if (!typing && mod && !event.shiftKey && event.key.toLowerCase() === 'a') {
         event.preventDefault()
         selectAll()
@@ -943,6 +1050,7 @@ export default function App() {
     selectedEntries,
     settingsOpen,
     tabs,
+    toggleHidden,
     toggleWindowPin
   ])
 
@@ -1007,6 +1115,21 @@ export default function App() {
       }
     )
     if (menuSingle) {
+      contextItems.push(
+        { separator: true },
+        {
+          id: 'native-menu',
+          label: '显示完整资源管理器右键菜单',
+          icon: MoreHorizontal,
+          onSelect: () => {
+            void window.trove
+              .showNativeContextMenu(menuSingle.path)
+              .then((result) => {
+                if (!result.ok) showToast(result.error ?? '无法打开原生菜单。', 'error')
+              })
+          }
+        }
+      )
       contextItems.push(
         { separator: true },
         {
@@ -1094,6 +1217,25 @@ export default function App() {
     selectedEntries.length === 1 &&
     settings.pinnedFolders.some((item) => samePath(item, selectedEntries[0].path))
 
+  const openWithTarget = openWithMenu?.entry ?? null
+  const openWithItems: MenuEntry[] = openWithTarget
+    ? [
+        ...folderOpeners.map((opener) => ({
+          id: `open-with-${opener.id}`,
+          label: `用 ${opener.label} 打开`,
+          icon: openerIcon(opener.kind),
+          onSelect: () => launchFolderWith(openWithTarget, opener.id)
+        })),
+        { separator: true } as MenuEntry,
+        {
+          id: 'open-with-reveal',
+          label: '在资源管理器中显示',
+          icon: FolderOpen,
+          onSelect: () => void window.trove.revealPath(openWithTarget.path)
+        }
+      ]
+    : []
+
   return (
     <div className={`app ${windowState.isPinned ? 'window-pinned' : ''}`}>
       <TitleBar
@@ -1137,6 +1279,7 @@ export default function App() {
           currentPath={currentPath}
           onNavigate={navigate}
           onUnpin={togglePinned}
+          onPinDrop={pinDroppedFolder}
           onRefreshDrives={() => {
             void window.trove.refreshDrives().then(setDrives)
           }}
@@ -1152,6 +1295,7 @@ export default function App() {
             query={query}
             view={settings.view}
             detailsOpen={settings.detailsPane}
+            showHidden={settings.showHidden}
             searchRef={searchRef}
             addressFocusToken={addressToken}
             onBack={() => goHistory(historyIndex - 1)}
@@ -1166,6 +1310,7 @@ export default function App() {
             }}
             onViewChange={(view) => updateSettings({ view })}
             onToggleDetails={() => updateSettings({ detailsPane: !settings.detailsPane })}
+            onToggleHidden={toggleHidden}
           />
 
           <div className="stage">
@@ -1188,6 +1333,11 @@ export default function App() {
               onClearSelection={clearSelection}
               onOpen={(entry) => void openEntry(entry)}
               onOpenSelected={() => openTargets(selectedEntries)}
+              onOpenWith={openPreferred}
+              onOpenWithMenu={showOpenWithMenu}
+              onFolderDragStart={handleFolderDragStart}
+              openWithLabel={preferredOpener.label}
+              OpenWithIcon={openerIcon(preferredOpener.kind)}
               onContextMenu={handleContextMenu}
               onRequestSize={requestSize}
               onSort={(key) => updateSettings({ sort: nextSort(settings.sort, key) })}
@@ -1231,6 +1381,8 @@ export default function App() {
             unknownFolders={known.unknownFolders}
             errors={listing?.errors ?? 0}
             loading={loading}
+            hiddenCount={hiddenCount}
+            showHidden={settings.showHidden}
           />
         </main>
       </div>
@@ -1241,6 +1393,15 @@ export default function App() {
           y={contextMenu.y}
           items={contextItems}
           onClose={() => setContextMenu(null)}
+        />
+      ) : null}
+
+      {openWithTarget ? (
+        <ContextMenu
+          x={openWithMenu?.x ?? 0}
+          y={openWithMenu?.y ?? 0}
+          items={openWithItems}
+          onClose={() => setOpenWithMenu(null)}
         />
       ) : null}
 

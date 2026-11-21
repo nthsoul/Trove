@@ -12,6 +12,7 @@ export interface AppSettings {
   theme: ThemeMode
   view: ViewMode
   detailsPane: boolean
+  showHidden: boolean
   sort: SortState
   pinnedFolders: string[]
   recentFolders: string[]
@@ -35,6 +36,8 @@ export interface FsEntry {
   path: string
   isDirectory: boolean
   isSymlink: boolean
+  isHidden: boolean
+  isSystem: boolean
   size: number
   mtimeMs: number
   ctimeMs: number
@@ -69,6 +72,12 @@ export interface QuickAccessItem {
   path: string
 }
 
+export interface FolderOpener {
+  id: string
+  label: string
+  kind: 'code' | 'terminal' | 'powershell' | 'cmd' | 'folder'
+}
+
 export interface WindowStateInfo {
   isPinned: boolean
   isMaximized: boolean
@@ -83,6 +92,7 @@ export interface Bootstrap {
   settings: AppSettings
   drives: DriveInfo[]
   quickAccess: QuickAccessItem[]
+  folderOpeners: FolderOpener[]
   window: WindowStateInfo
   isDark: boolean
 }
@@ -129,6 +139,8 @@ export interface TroveApi {
   onSystemTheme(callback: (isDark: boolean) => void): () => void
   onSettingsChanged(callback: (settings: AppSettings) => void): () => void
   openPath(path: string): Promise<OperationResult>
+  openFolderWith(path: string, openerId: string): Promise<OperationResult>
+  showNativeContextMenu(path: string): Promise<OperationResult>
   revealPath(path: string): Promise<void>
   openExternal(url: string): Promise<void>
   trashPaths(paths: string[]): Promise<OperationResult>

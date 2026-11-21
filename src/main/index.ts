@@ -31,6 +31,8 @@ import {
   primeDriveLabels
 } from './fs-service'
 import { SettingsStore } from './settings'
+import { showNativeContextMenu } from './native-menu'
+import { listFolderOpeners, openFolderWith } from './openers'
 import { DARK_TITLEBAR, LIGHT_TITLEBAR, WindowManager, resolveExistingPath } from './windows'
 
 let windows: WindowManager
@@ -118,6 +120,7 @@ async function bootstrapFor(window: BrowserWindow): Promise<Bootstrap> {
     settings,
     drives,
     quickAccess,
+    folderOpeners: listFolderOpeners(),
     window: windows.state(window),
     isDark: isDarkFor(settings.theme)
   }
@@ -198,6 +201,20 @@ function registerIpc(): void {
   ipcMain.handle('fs:reveal', async (_event, target: string) => {
     if (typeof target !== 'string') return
     shell.showItemInFolder(target)
+  })
+
+  ipcMain.handle('fs:open-folder-with', async (_event, target: string, openerId: string) => {
+    if (typeof target !== 'string' || !target) {
+      return { ok: false, error: '路径无效。' }
+    }
+    return openFolderWith(target, String(openerId ?? ''))
+  })
+
+  ipcMain.handle('shell:native-context-menu', async (_event, target: string) => {
+    if (typeof target !== 'string' || !target) {
+      return { ok: false, error: '路径无效。' }
+    }
+    return showNativeContextMenu(target)
   })
 
   ipcMain.handle('fs:trash', async (_event, targets: string[]) => {

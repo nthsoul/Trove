@@ -35,8 +35,8 @@
   --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI",
     system-ui, "Microsoft YaHei UI", sans-serif;
   --font-data: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
-  --file-cols: minmax(150px, 1fr) 136px 102px 118px;
-  --file-gap: 10px;
+  --file-cols: minmax(140px, 1fr) 128px 92px 108px 28px;
+  --file-gap: 8px;
   --radius: 7px;
 }
 
@@ -668,6 +668,44 @@ input {
   margin-top: 21px;
 }
 
+.pin-section {
+  margin-top: -5px;
+  margin-right: -4px;
+  margin-left: -4px;
+  padding: 5px 4px 5px;
+  border: 1px dashed transparent;
+  border-radius: 9px;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.pin-section.drop-active {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.pin-section.drop-active .side-title {
+  color: var(--accent-strong);
+}
+
+.pin-empty {
+  display: flex;
+  min-height: 29px;
+  align-items: center;
+  gap: 7px;
+  margin-top: 1px;
+  padding: 0 8px;
+  border: 1px dashed var(--line);
+  border-radius: 7px;
+  color: var(--faint);
+  font-size: 10px;
+}
+
+.pin-empty svg {
+  flex: 0 0 auto;
+  color: var(--brass);
+  opacity: 0.75;
+}
+
 .side-title {
   display: flex;
   align-items: center;
@@ -1276,6 +1314,46 @@ html[data-theme='dark'] .view-button.active {
   justify-content: flex-end;
 }
 
+.column-open {
+  width: 100%;
+}
+
+.cell-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.row-open {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--muted);
+  opacity: 0.38;
+  transition: opacity 100ms ease, background 100ms ease, color 100ms ease;
+}
+
+.file-row:hover .row-open,
+.file-row.selected .row-open {
+  opacity: 0.9;
+}
+
+.row-open:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  opacity: 1;
+}
+
+.file-row.is-hidden-entry .row-name {
+  color: var(--muted);
+}
+
+.file-row.is-hidden-entry .row-glyph {
+  opacity: 0.65;
+}
+
 .column-date,
 .column-type {
   justify-content: flex-start;
@@ -1511,6 +1589,7 @@ html[data-theme='dark'] .file-fallback[data-tone='deck'] {
 }
 
 .file-tile {
+  position: relative;
   display: flex;
   height: 146px;
   min-width: 0;
@@ -1519,6 +1598,41 @@ html[data-theme='dark'] .file-fallback[data-tone='deck'] {
   padding: 12px 8px 9px;
   border-radius: 9px;
   text-align: center;
+}
+
+.file-tile.is-hidden-entry .tile-name {
+  color: var(--muted);
+}
+
+.file-tile.is-hidden-entry .tile-art {
+  opacity: 0.65;
+}
+
+.tile-open {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 100ms ease, color 100ms ease, border-color 100ms ease;
+}
+
+.file-tile:hover .tile-open,
+.file-tile.selected .tile-open {
+  opacity: 0.9;
+}
+
+.tile-open:hover {
+  border-color: var(--line);
+  color: var(--accent-strong);
+  opacity: 1;
 }
 
 .file-tile:hover {
@@ -1741,6 +1855,13 @@ html[data-theme='dark'] .file-fallback[data-tone='deck'] {
   width: 64px;
   margin-left: auto;
   flex: 0 0 64px;
+}
+
+.sk-open {
+  width: 22px;
+  height: 22px !important;
+  flex: 0 0 22px;
+  border-radius: 5px !important;
 }
 
 @keyframes shimmer {

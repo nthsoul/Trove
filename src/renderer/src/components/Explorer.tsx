@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+import type {
+  DragEvent as ReactDragEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  ReactNode
+} from 'react'
+import type { LucideIcon } from 'lucide-react'
 import {
   ChevronDown,
   ChevronUp,
@@ -37,6 +43,11 @@ interface ExplorerProps {
   onClearSelection: () => void
   onOpen: (entry: FsEntry) => void
   onOpenSelected: () => void
+  onOpenWith: (entry: FsEntry) => void
+  onOpenWithMenu: (entry: FsEntry, event: ReactMouseEvent) => void
+  onFolderDragStart: (entry: FsEntry, event: ReactDragEvent<HTMLElement>) => void
+  openWithLabel: string
+  OpenWithIcon: LucideIcon
   onContextMenu: (event: ReactMouseEvent, entry: FsEntry | null) => void
   onRequestSize: (path: string) => void
   onSort: (key: SortState['key']) => void
@@ -60,6 +71,11 @@ interface RowProps {
   onOpen: ExplorerProps['onOpen']
   onContextMenu: ExplorerProps['onContextMenu']
   onRequestSize: ExplorerProps['onRequestSize']
+  onOpenWith: ExplorerProps['onOpenWith']
+  onOpenWithMenu: ExplorerProps['onOpenWithMenu']
+  onFolderDragStart: ExplorerProps['onFolderDragStart']
+  openWithLabel: string
+  OpenWithIcon: LucideIcon
 }
 
 function DetailsRow({
@@ -71,7 +87,12 @@ function DetailsRow({
   onSelect,
   onOpen,
   onContextMenu,
-  onRequestSize
+  onRequestSize,
+  onOpenWith,
+  onOpenWithMenu,
+  onFolderDragStart,
+  openWithLabel,
+  OpenWithIcon
 }: RowProps) {
   useEffect(() => {
     if (entry.isDirectory) onRequestSize(entry.path)
@@ -83,10 +104,14 @@ function DetailsRow({
 
   return (
     <div
-      className={`file-row ${selected ? 'selected' : ''} ${anchor ? 'anchor' : ''}`}
+      className={`file-row ${selected ? 'selected' : ''} ${anchor ? 'anchor' : ''} ${
+        entry.isHidden || entry.isSystem ? 'is-hidden-entry' : ''
+      }`}
       role="option"
       aria-selected={selected}
       title={entry.path}
+      draggable={entry.isDirectory}
+      onDragStart={(event) => onFolderDragStart(entry, event)}
       onMouseDown={(event) => {
         if (event.button !== 0) return
         event.currentTarget
@@ -131,6 +156,25 @@ function DetailsRow({
                 : '—'}
         </span>
       </div>
+      <div className="cell-open">
+        {entry.isDirectory ? (
+          <button
+            className="row-open"
+            onClick={(event) => {
+              event.stopPropagation()
+              onOpenWith(entry)
+            }}
+            onContextMenu={(event) => {
+              event.stopPropagation()
+              onOpenWithMenu(entry, event)
+            }}
+            data-tip={`用 ${openWithLabel} 打开（右键选择其他方式）`}
+            aria-label={`用 ${openWithLabel} 打开 ${entry.name}`}
+          >
+            <OpenWithIcon size={14} strokeWidth={1.6} />
+          </button>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -144,6 +188,11 @@ interface TileProps {
   onOpen: ExplorerProps['onOpen']
   onContextMenu: ExplorerProps['onContextMenu']
   onRequestSize: ExplorerProps['onRequestSize']
+  onOpenWith: ExplorerProps['onOpenWith']
+  onOpenWithMenu: ExplorerProps['onOpenWithMenu']
+  onFolderDragStart: ExplorerProps['onFolderDragStart']
+  openWithLabel: string
+  OpenWithIcon: LucideIcon
   scrollRoot: HTMLElement | null
 }
 
@@ -156,6 +205,11 @@ function GridTile({
   onOpen,
   onContextMenu,
   onRequestSize,
+  onOpenWith,
+  onOpenWithMenu,
+  onFolderDragStart,
+  openWithLabel,
+  OpenWithIcon,
   scrollRoot
 }: TileProps) {
   const tileRef = useRef<HTMLDivElement>(null)
@@ -181,10 +235,14 @@ function GridTile({
   return (
     <div
       ref={tileRef}
-      className={`file-tile ${selected ? 'selected' : ''}`}
+      className={`file-tile ${selected ? 'selected' : ''} ${
+        entry.isHidden || entry.isSystem ? 'is-hidden-entry' : ''
+      }`}
       role="option"
       aria-selected={selected}
       title={entry.path}
+      draggable={entry.isDirectory}
+      onDragStart={(event) => onFolderDragStart(entry, event)}
       onMouseDown={(event) => {
         if (event.button !== 0) return
         event.currentTarget
@@ -210,6 +268,23 @@ function GridTile({
       <div className="tile-art">
         <FileIcon entry={entry} large preferThumbnail />
       </div>
+      {entry.isDirectory ? (
+        <button
+          className="tile-open"
+          onClick={(event) => {
+            event.stopPropagation()
+            onOpenWith(entry)
+          }}
+          onContextMenu={(event) => {
+            event.stopPropagation()
+            onOpenWithMenu(entry, event)
+          }}
+          data-tip={`用 ${openWithLabel} 打开`}
+          aria-label={`用 ${openWithLabel} 打开 ${entry.name}`}
+        >
+          <OpenWithIcon size={13} strokeWidth={1.7} />
+        </button>
+      ) : null}
       <div className="tile-name">{entry.name}</div>
       <div className={`tile-meta ${pending ? 'is-pending' : ''}`}>
         {pending
@@ -238,6 +313,7 @@ function SkeletonRows() {
           <span className="sk-date" />
           <span className="sk-type" />
           <span className="sk-size" />
+          <span className="sk-open" />
         </div>
       ))}
     </div>
@@ -264,6 +340,11 @@ export function Explorer(props: ExplorerProps) {
     onClearSelection,
     onOpen,
     onOpenSelected,
+    onOpenWith,
+    onOpenWithMenu,
+    onFolderDragStart,
+    openWithLabel,
+    OpenWithIcon,
     onContextMenu,
     onRequestSize,
     onSort,
@@ -546,6 +627,7 @@ export function Explorer(props: ExplorerProps) {
                 )
               ) : null}
             </button>
+            <span className="column-open" aria-hidden="true" />
           </div>
           <div
             className="rows-scroll"
@@ -587,6 +669,11 @@ export function Explorer(props: ExplorerProps) {
                         onOpen={onOpen}
                         onContextMenu={onContextMenu}
                         onRequestSize={onRequestSize}
+                        onOpenWith={onOpenWith}
+                        onOpenWithMenu={onOpenWithMenu}
+                        onFolderDragStart={onFolderDragStart}
+                        openWithLabel={openWithLabel}
+                        OpenWithIcon={OpenWithIcon}
                       />
                     </div>
                   )
@@ -625,6 +712,11 @@ export function Explorer(props: ExplorerProps) {
                   onOpen={onOpen}
                   onContextMenu={onContextMenu}
                   onRequestSize={onRequestSize}
+                  onOpenWith={onOpenWith}
+                  onOpenWithMenu={onOpenWithMenu}
+                  onFolderDragStart={onFolderDragStart}
+                  openWithLabel={openWithLabel}
+                  OpenWithIcon={OpenWithIcon}
                   scrollRoot={gridRoot}
                 />
               ))}

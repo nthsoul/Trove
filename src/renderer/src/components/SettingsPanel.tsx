@@ -100,6 +100,17 @@ export function SettingsPanel({ settings, version, onUpdate, onClose }: Settings
         </div>
         <div className="settings-row">
           <div>
+            <div className="settings-row-title">显示隐藏文件</div>
+            <div className="settings-row-desc">显示带隐藏或系统属性的项目；也可以按 Ctrl+H。</div>
+          </div>
+          <Switch
+            checked={settings.showHidden}
+            onChange={(checked) => onUpdate({ showHidden: checked })}
+            label="显示隐藏文件"
+          />
+        </div>
+        <div className="settings-row">
+          <div>
             <div className="settings-row-title">默认视图</div>
             <div className="settings-row-desc">详细信息适合整理，大图标适合浏览图片。</div>
           </div>

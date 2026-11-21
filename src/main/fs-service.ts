@@ -2,6 +2,7 @@ import { app, nativeImage } from 'electron'
 import { promises as fs } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join, parse, resolve, sep } from 'node:path'
 import type { DirListing, DriveInfo, FsEntry } from '../shared/types'
+import { readWindowsAttributes } from './windows-attributes'
 
 const ICON_EXTENSIONS = new Set([
   '.exe',
@@ -120,11 +121,14 @@ export async function listDirectory(input: string): Promise<DirListing> {
         stats = linkStats
       }
       const isDirectory = stats.isDirectory()
+      const attributes = readWindowsAttributes(fullPath)
       return {
         name: dirent.name,
         path: fullPath,
         isDirectory,
         isSymlink,
+        isHidden: attributes.hidden,
+        isSystem: attributes.system,
         size: isDirectory ? 0 : stats.size,
         mtimeMs: stats.mtimeMs,
         ctimeMs: stats.ctimeMs,
@@ -135,11 +139,14 @@ export async function listDirectory(input: string): Promise<DirListing> {
       statErrors += 1
       try {
         const linkStats = await fs.lstat(fullPath)
+        const attributes = readWindowsAttributes(fullPath)
         return {
           name: dirent.name,
           path: fullPath,
           isDirectory: dirent.isDirectory(),
           isSymlink: linkStats.isSymbolicLink(),
+          isHidden: attributes.hidden,
+          isSystem: attributes.system,
           size: dirent.isDirectory() ? 0 : linkStats.size,
           mtimeMs: linkStats.mtimeMs,
           ctimeMs: linkStats.ctimeMs,

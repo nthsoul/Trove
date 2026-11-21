@@ -10,6 +10,8 @@ interface StatusBarProps {
   unknownFolders: number
   errors: number
   loading: boolean
+  hiddenCount: number
+  showHidden: boolean
 }
 
 export function StatusBar({
@@ -21,7 +23,9 @@ export function StatusBar({
   pendingFolders,
   unknownFolders,
   errors,
-  loading
+  loading,
+  hiddenCount,
+  showHidden
 }: StatusBarProps) {
   return (
     <footer className="statusbar">
@@ -50,6 +54,12 @@ export function StatusBar({
           <>
             <span className="status-dot" aria-hidden="true" />
             <span className="status-faint">{errors} 项无法读取</span>
+          </>
+        ) : null}
+        {hiddenCount > 0 && !showHidden ? (
+          <>
+            <span className="status-dot" aria-hidden="true" />
+            <span className="status-faint">已隐藏 {formatCount(hiddenCount)} 项 · Ctrl+H</span>
           </>
         ) : null}
       </div>

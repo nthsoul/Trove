@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Eye,
+  EyeOff,
   LayoutGrid,
   PanelRight,
   Pencil,
@@ -24,6 +26,7 @@ interface CommandBarProps {
   query: string
   view: ViewMode
   detailsOpen: boolean
+  showHidden: boolean
   searchRef: RefObject<HTMLInputElement | null>
   addressFocusToken: number
   onBack: () => void
@@ -34,6 +37,7 @@ interface CommandBarProps {
   onQueryChange: (query: string) => void
   onViewChange: (view: ViewMode) => void
   onToggleDetails: () => void
+  onToggleHidden: () => void
 }
 
 export function CommandBar({
@@ -45,6 +49,7 @@ export function CommandBar({
   query,
   view,
   detailsOpen,
+  showHidden,
   searchRef,
   addressFocusToken,
   onBack,
@@ -54,7 +59,8 @@ export function CommandBar({
   onRefresh,
   onQueryChange,
   onViewChange,
-  onToggleDetails
+  onToggleDetails,
+  onToggleHidden
 }: CommandBarProps) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(path)
@@ -284,6 +290,20 @@ export function CommandBar({
           <LayoutGrid size={15} strokeWidth={1.7} />
         </button>
       </div>
+
+      <button
+        className={`nav-button ${showHidden ? 'active-soft' : ''}`}
+        onClick={onToggleHidden}
+        data-tip={showHidden ? '隐藏隐藏文件  Ctrl+H' : '显示隐藏文件  Ctrl+H'}
+        aria-label={showHidden ? '隐藏隐藏文件' : '显示隐藏文件'}
+        aria-pressed={showHidden}
+      >
+        {showHidden ? (
+          <Eye size={16} strokeWidth={1.7} />
+        ) : (
+          <EyeOff size={16} strokeWidth={1.7} />
+        )}
+      </button>
 
       <button
         className={`nav-button ${detailsOpen ? 'active-soft' : ''}`}

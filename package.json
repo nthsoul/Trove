@@ -1,7 +1,7 @@
 {
   "name": "trove-file-browser",
   "productName": "Trove",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Trove — 一个安静、精致的 Windows 文件浏览器",
   "main": "./out/main/index.js",
   "author": "Trove",
@@ -17,9 +17,12 @@
     "dist:dir": "npm run build && electron-builder --win --dir",
     "e2e": "node scripts/e2e.mjs",
     "tabs": "node scripts/tabs-test.mjs",
+    "features": "node scripts/features-test.mjs",
+    "shell-menu": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-shell-menu.ps1",
     "shots": "node scripts/screenshot.mjs"
   },
   "dependencies": {
+    "koffi": "^3.3.8",
     "lucide-react": "^1.77.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -41,6 +44,15 @@
     "productName": "Trove",
     "copyright": "Copyright © 2026 Trove",
     "asar": true,
+    "asarUnpack": [
+      "**/node_modules/koffi/**"
+    ],
+    "extraResources": [
+      {
+        "from": "build/ShellContextMenu.exe",
+        "to": "ShellContextMenu.exe"
+      }
+    ],
     "electronDist": "node_modules/electron/dist",
     "npmRebuild": false,
     "directories": {
