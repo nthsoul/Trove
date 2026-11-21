@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react'
+import type {
+  DragEvent as ReactDragEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent
+} from 'react'
 import {
   Code2,
   Command,
@@ -36,8 +40,8 @@ import { DetailsPane } from './components/DetailsPane'
 import { Explorer } from './components/Explorer'
 import { DeleteDialog, NewFolderDialog, RenameDialog } from './components/FileDialogs'
 import { SettingsPanel } from './components/SettingsPanel'
+import { SecondaryPane } from './components/SecondaryPane'
 import { Sidebar } from './components/Sidebar'
-import { SplitPane } from './components/SplitPane'
 import { StatusBar } from './components/StatusBar'
 import { TabBar } from './components/TabBar'
 import { TerminalPanel } from './components/TerminalPanel'
@@ -171,10 +175,12 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [splitOpen, setSplitOpen] = useState(false)
   const [splitPath, setSplitPath] = useState('')
+  const [splitRatio, setSplitRatio] = useState(0.5)
   const [terminalOpen, setTerminalOpen] = useState(false)
   const [usageOpen, setUsageOpen] = useState(false)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [addressToken, setAddressToken] = useState(0)
+  const workspaceRef = useRef<HTMLDivElement>(null)
 
   const activeTabIdRef = useRef(activeTabId)
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0]
@@ -1285,9 +1291,34 @@ export default function App() {
     : []
 
   const toggleSplit = useCallback((): void => {
-    if (!splitOpen) setSplitPath(displayPath || currentPath)
+    if (!splitOpen) {
+      setSplitPath(displayPath || currentPath)
+      setSplitRatio(0.5)
+    }
     setSplitOpen((previous) => !previous)
   }, [currentPath, displayPath, splitOpen])
+
+  const startSplitDrag = useCallback((event: ReactPointerEvent<HTMLDivElement>): void => {
+    event.preventDefault()
+    const workspace = workspaceRef.current
+    if (!workspace) return
+    const rect = workspace.getBoundingClientRect()
+    const sidebar = workspace.querySelector('.sidebar')?.getBoundingClientRect().width ?? 0
+    const available = rect.width - sidebar - 6
+    if (available <= 0) return
+    const move = (next: PointerEvent): void => {
+      const ratio = Math.min(0.72, Math.max(0.28, (rect.right - next.clientX) / available))
+      setSplitRatio(ratio)
+    }
+    const stop = (): void => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      document.body.classList.remove('resizing-split')
+    }
+    document.body.classList.add('resizing-split')
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }, [])
 
   return (
     <div className={`app ${windowState.isPinned ? 'window-pinned' : ''}`}>
@@ -1324,7 +1355,7 @@ export default function App() {
         onCloseOthers={closeOtherTabs}
       />
 
-      <div className={`workspace ${splitOpen ? 'with-split' : ''}`}>
+      <div className={`workspace ${splitOpen ? 'with-split' : ''}`} ref={workspaceRef}>
         <Sidebar
           quickAccess={quickAccess}
           pinnedFolders={settings.pinnedFolders}
@@ -1342,6 +1373,7 @@ export default function App() {
           }}
         />
 
+        <div className="split-area">
         <main className={`content ${terminalOpen ? 'with-terminal' : ''}`}>
           <CommandBar
             path={displayPath}
@@ -1456,12 +1488,28 @@ export default function App() {
         </main>
 
         {splitOpen && splitPath ? (
-          <SplitPane
-            key={splitPath}
-            initialPath={splitPath}
-            onClose={() => setSplitOpen(false)}
+          <div
+            className="pane-splitter"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="调整第二窗格宽度"
+            onPointerDown={startSplitDrag}
           />
         ) : null}
+
+        {splitOpen && splitPath ? (
+          <SecondaryPane
+            key={splitPath}
+            initialPath={splitPath}
+            view={settings.view}
+            showHidden={settings.showHidden}
+            opener={preferredOpener}
+            onViewChange={(view) => updateSettings({ view })}
+            onClose={() => setSplitOpen(false)}
+            style={{ flexBasis: `calc(${splitRatio * 100}% - 3px)` }}
+          />
+        ) : null}
+        </div>
       </div>
 
       {contextMenu ? (

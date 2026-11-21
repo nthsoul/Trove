@@ -28,9 +28,25 @@ page.on('pageerror', (error) => errors.push(error.message))
 // Dual pane
 await page.getByRole('button', { name: '打开双栏分屏' }).click()
 await page.waitForSelector('.split-pane')
-await page.waitForFunction(() => document.querySelectorAll('.split-row').length > 0)
-assert.ok((await page.locator('.split-row').count()) > 0)
+await page.waitForFunction(
+  () => document.querySelectorAll('.split-pane .file-row').length > 0
+)
+assert.ok((await page.locator('.split-pane .file-row').count()) > 0)
+const splitArea = await page.locator('.split-area').boundingBox()
+const secondaryBefore = await page.locator('.split-pane').boundingBox()
+assert.ok(splitArea && secondaryBefore)
+assert.ok(secondaryBefore.width / splitArea.width > 0.4)
+assert.ok(secondaryBefore.width / splitArea.width < 0.6)
 await page.screenshot({ path: join(shots, 'split-pane.png') })
+const splitter = await page.locator('.pane-splitter').boundingBox()
+assert.ok(splitter)
+await page.mouse.move(splitter.x + splitter.width / 2, splitter.y + 200)
+await page.mouse.down()
+await page.mouse.move(splitter.x - 140, splitter.y + 200, { steps: 8 })
+await page.mouse.up()
+await page.waitForTimeout(300)
+const secondaryAfter = await page.locator('.split-pane').boundingBox()
+assert.ok(secondaryAfter && secondaryAfter.width > secondaryBefore.width + 80)
 
 // Disk usage
 await page.getByRole('button', { name: '磁盘占用分析' }).click()
