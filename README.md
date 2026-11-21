@@ -44,6 +44,14 @@
 
 ![文件夹快捷打开方式](docs/screenshots/open-with.png)
 
+## 右键菜单说明
+
+Trove 的“更多”使用 Windows 的 `IContextMenu`，也就是资源管理器“显示更多选项”里的经典菜单。文件和文件夹、多选都走这套系统菜单。
+
+Windows 11 的紧凑新右键菜单没有向第三方窗口提供嵌入 API，所以无法在 Trove 内逐像素复制。Beyond Compare 是 MSIX 打包扩展，经典菜单不会自动加载它，Trove 在相同位置补接了它的入口；完整 Beyond Compare 二级菜单需要在资源管理器中打开。
+
+如果必须看到与资源管理器完全一致的菜单，请使用右键菜单里的 **“在资源管理器中显示”**，在 Explorer 中右键。
+
 ## 安装程序（推荐）
 
 已生成 **`dist/Trove-Setup-1.3.10-x64.exe`**（Windows x64，当前用户安装，无需管理员）。运行一次 `npm run ship` 后，桌面也会保留一份同版本安装包，方便直接双击。
