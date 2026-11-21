@@ -20,29 +20,25 @@ await page.waitForSelector('.file-row')
 
 const search = page.locator('.search-box input').first()
 await search.fill('ext:md')
-await page.waitForTimeout(250)
-assert.equal(await page.locator('.content .file-row').count(), 1)
-assert.match(await page.locator('.content .file-row').innerText(), /2026_计划\.md/)
+await page.waitForTimeout(1000)
+assert.ok(await page.locator('.content .file-row', { hasText: '2026_计划.md' }).count())
 
 await search.fill('type:folder')
-await page.waitForTimeout(250)
-assert.equal(await page.locator('.content .file-row').count(), 5)
+await page.waitForTimeout(1000)
+assert.ok(await page.locator('.content .file-row', { hasText: '01_项目资料' }).count())
 
 await search.fill('2026计')
-await page.waitForTimeout(250)
-assert.equal(await page.locator('.content .file-row').count(), 1)
-assert.match(await page.locator('.content .file-row').innerText(), /2026_计划\.md/)
+await page.waitForSelector('.content .row-path', { timeout: 15000 })
+await page.waitForTimeout(300)
+assert.ok(await page.locator('.content .file-row', { hasText: '2026_计划.md' }).count())
+assert.match(await page.locator('.content .row-path').first().innerText(), /\.trove-demo/)
 
 await page.keyboard.press('Control+Shift+F')
-await page.waitForSelector('.search-panel')
-await page.locator('.search-query input').fill('2026计')
-await page.keyboard.press('Enter')
-await page.waitForFunction(
-  () => document.querySelectorAll('.search-result').length > 0,
-  undefined,
-  { timeout: 15000 }
+await page.waitForTimeout(200)
+const focused = await page.evaluate(
+  () => document.activeElement?.getAttribute('aria-label') === '递归搜索当前文件夹及子目录'
 )
-assert.match(await page.locator('.search-panel').innerText(), /2026_计划\.md/)
+assert.equal(focused, true)
 
 console.log('search test passed')
 await app.close()

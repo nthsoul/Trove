@@ -7,8 +7,8 @@ import {
   Columns2,
   Eye,
   EyeOff,
-  Globe2,
   LayoutGrid,
+  Loader2,
   PanelRight,
   Pencil,
   PieChart,
@@ -33,6 +33,7 @@ interface CommandBarProps {
   showHidden: boolean
   splitOpen: boolean
   terminalOpen: boolean
+  searching: boolean
   searchRef: RefObject<HTMLInputElement | null>
   addressFocusToken: number
   onBack: () => void
@@ -47,7 +48,6 @@ interface CommandBarProps {
   onToggleSplit: () => void
   onToggleUsage: () => void
   onToggleTerminal: () => void
-  onGlobalSearch: () => void
 }
 
 export function CommandBar({
@@ -62,6 +62,7 @@ export function CommandBar({
   showHidden,
   splitOpen,
   terminalOpen,
+  searching,
   searchRef,
   addressFocusToken,
   onBack,
@@ -75,8 +76,7 @@ export function CommandBar({
   onToggleHidden,
   onToggleSplit,
   onToggleUsage,
-  onToggleTerminal,
-  onGlobalSearch
+  onToggleTerminal
 }: CommandBarProps) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(path)
@@ -255,15 +255,19 @@ export function CommandBar({
       <div className="command-spacer" />
 
       <label className={`search-box ${query ? 'has-query' : ''}`}>
-        <Search size={14} strokeWidth={1.7} className="search-icon" />
+        {searching ? (
+          <Loader2 size={14} strokeWidth={1.7} className="search-icon search-spinner" />
+        ) : (
+          <Search size={14} strokeWidth={1.7} className="search-icon" />
+        )}
         <input
           ref={searchRef}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="搜索名称 / ext: size: date:"
+          placeholder="搜索当前目录及子目录"
           spellCheck={false}
-          title="模糊匹配；支持 ext:md、type:image、size:>10mb、modified:today、-排除词"
-          aria-label="搜索此文件夹，支持模糊匹配和 ext: size: modified: 条件"
+          title="自动递归搜索；支持 ext:md、type:image、size:>10mb、modified:today、-排除词"
+          aria-label="递归搜索当前文件夹及子目录"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               onQueryChange('')
@@ -323,15 +327,6 @@ export function CommandBar({
         ) : (
           <EyeOff size={16} strokeWidth={1.7} />
         )}
-      </button>
-
-      <button
-        className="nav-button"
-        onClick={onGlobalSearch}
-        data-tip="递归 / 全局搜索  Ctrl+Shift+F"
-        aria-label="打开递归全局搜索"
-      >
-        <Globe2 size={16} strokeWidth={1.7} />
       </button>
 
       <button

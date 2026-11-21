@@ -115,6 +115,7 @@ interface ExplorerProps {
   onCopyPath: () => void
   columnStorageKey?: string
   onDropPaths?: (destination: string, paths: string[], copy: boolean) => void
+  showPath?: boolean
 }
 
 interface RowProps {
@@ -132,6 +133,7 @@ interface RowProps {
   onEntryDragStart: ExplorerProps['onEntryDragStart']
   openWithLabel: string
   OpenWithIcon: LucideIcon
+  showPath: boolean
 }
 
 function DetailsRow({
@@ -148,7 +150,8 @@ function DetailsRow({
   onOpenWithMenu,
   onEntryDragStart,
   openWithLabel,
-  OpenWithIcon
+  OpenWithIcon,
+  showPath
 }: RowProps) {
   useEffect(() => {
     if (entry.isDirectory) onRequestSize(entry.path)
@@ -196,7 +199,14 @@ function DetailsRow({
         <span className="row-glyph">
           <FileIcon entry={entry} />
         </span>
-        <span className="row-name">{entry.name}</span>
+        <span className="row-name-wrap">
+          <span className="row-name">{entry.name}</span>
+          {showPath ? (
+            <span className="row-path">
+              {entry.path.slice(0, Math.max(0, entry.path.length - entry.name.length - 1))}
+            </span>
+          ) : null}
+        </span>
         {entry.isSymlink ? <span className="link-mark">↗</span> : null}
       </div>
       <div className="cell-date">{formatDate(entry.mtimeMs)}</div>
@@ -415,7 +425,8 @@ export function Explorer(props: ExplorerProps) {
     onDelete,
     onCopyPath,
     columnStorageKey = COLUMN_STORAGE_KEY,
-    onDropPaths
+    onDropPaths,
+    showPath = false
   } = props
 
   const rowsRef = useRef<HTMLDivElement>(null)
@@ -925,6 +936,7 @@ export function Explorer(props: ExplorerProps) {
                         onEntryDragStart={onEntryDragStart}
                         openWithLabel={openWithLabel}
                         OpenWithIcon={OpenWithIcon}
+                        showPath={showPath}
                       />
                     </div>
                   )

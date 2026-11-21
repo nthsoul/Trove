@@ -73,17 +73,5 @@ await page.waitForFunction(
   { timeout: 10000 }
 )
 
-// Recursive search panel.
-await page.getByRole('button', { name: '打开递归全局搜索' }).click()
-await page.waitForSelector('.search-panel')
-await page.locator('.search-query input').fill(newFileName.replace(/\.txt$/, ''))
-await page.keyboard.press('Enter')
-await page.waitForFunction(
-  () => document.querySelectorAll('.search-result').length > 0,
-  undefined,
-  { timeout: 15000 }
-)
-assert.match(await page.locator('.search-panel').innerText(), new RegExp(newFileName.replace(/\./g, '\\.')))
-
 console.log('file operations test passed')
 await app.close()

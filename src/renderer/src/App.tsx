@@ -48,7 +48,6 @@ import { ContextMenu, type MenuEntry } from './components/ContextMenu'
 import { DetailsPane } from './components/DetailsPane'
 import { Explorer } from './components/Explorer'
 import { DeleteDialog, NewFolderDialog, RenameDialog } from './components/FileDialogs'
-import { GlobalSearchPanel } from './components/GlobalSearchPanel'
 import { NewFileDialog } from './components/NewFileDialog'
 import { OperationPanel } from './components/OperationPanel'
 import { SettingsPanel } from './components/SettingsPanel'
@@ -70,7 +69,7 @@ import {
   selectedTotals,
   sortEntries
 } from './lib/format'
-import { filterEntries } from './lib/search'
+import { filterEntries, parseSearch } from './lib/search'
 
 const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
@@ -194,7 +193,10 @@ export default function App() {
   const [terminalTabs, setTerminalTabs] = useState<Set<string>>(() => new Set())
   const terminalOpen = terminalTabs.has(activeTabId)
   const [usageOpen, setUsageOpen] = useState(false)
-  const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
+  const [recursiveResults, setRecursiveResults] = useState<FsEntry[] | null>(null)
+  const [recursiveResultTab, setRecursiveResultTab] = useState<string | null>(null)
+  const [recursiveSearching, setRecursiveSearching] = useState(false)
+  const recursiveSearchIdRef = useRef<string | null>(null)
   const [clipboardState, setClipboardState] = useState<{
     mode: 'copy' | 'cut'
     paths: string[]
@@ -492,15 +494,89 @@ export default function App() {
     (entry) => entry.isHidden || entry.isSystem
   ).length
 
+  const recursiveActive =
+    Boolean(query.trim()) &&
+    recursiveResultTab === activeTab.id &&
+    recursiveResults !== null
+
   const displayEntries = useMemo(() => {
     const source = listing?.entries ?? []
     const visible = settings.showHidden
       ? source
       : source.filter((entry) => !entry.isHidden && !entry.isSystem)
+    if (recursiveActive && recursiveResults) {
+      const filtered = settings.showHidden
+        ? recursiveResults
+        : recursiveResults.filter((entry) => !entry.isHidden && !entry.isSystem)
+      return sortEntries(filtered, settings.sort, sizes)
+    }
     const needle = query.trim()
     if (needle) return filterEntries(visible, query)
     return sortEntries(visible, settings.sort, sizes)
-  }, [listing, query, settings.sort, settings.showHidden, sizes])
+  }, [
+    listing,
+    query,
+    recursiveActive,
+    recursiveResults,
+    settings.showHidden,
+    settings.sort,
+    sizes
+  ])
+
+  useEffect(() => {
+    const trimmed = query.trim()
+    if (!trimmed) {
+      setRecursiveResults(null)
+      setRecursiveResultTab(null)
+      setRecursiveSearching(false)
+      return
+    }
+    let cancelled = false
+    setRecursiveResults(null)
+    setRecursiveResultTab(null)
+    const previousId = recursiveSearchIdRef.current
+    if (previousId) {
+      void window.trove.cancelSearch(previousId)
+      recursiveSearchIdRef.current = null
+    }
+    setRecursiveSearching(true)
+    const timer = window.setTimeout(() => {
+      const id = `recursive-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      recursiveSearchIdRef.current = id
+      void window.trove
+        .searchFiles(displayPath, parseSearch(trimmed), true, id)
+        .then((result) => {
+          if (cancelled || recursiveSearchIdRef.current !== id) return
+          setRecursiveResults(result.entries)
+          setRecursiveResultTab(activeTab.id)
+        })
+        .catch((reason: Error) => {
+          if (!cancelled) showToast(reason.message || '递归搜索失败。', 'error')
+        })
+        .finally(() => {
+          if (!cancelled && recursiveSearchIdRef.current === id) {
+            recursiveSearchIdRef.current = null
+            setRecursiveSearching(false)
+          }
+        })
+    }, 450)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+      const activeId = recursiveSearchIdRef.current
+      if (activeId) {
+        void window.trove.cancelSearch(activeId)
+        recursiveSearchIdRef.current = null
+      }
+    }
+  }, [activeTab.id, displayPath, query, showToast])
+
+  useEffect(() => {
+    if (!recursiveResults) return
+    for (const entry of recursiveResults) {
+      if (entry.isDirectory) void window.trove.requestFolderSize(entry.path)
+    }
+  }, [recursiveResults])
 
   const selectedEntries = useMemo(
     () => displayEntries.filter((entry) => selection.has(entry.path)),
@@ -1223,7 +1299,8 @@ export default function App() {
       }
       if (mod && event.shiftKey && event.key.toLowerCase() === 'f') {
         event.preventDefault()
-        setGlobalSearchOpen(true)
+        searchRef.current?.focus()
+        searchRef.current?.select()
         return
       }
       if (mod && !event.shiftKey && event.key.toLowerCase() === 'n') {
@@ -1665,6 +1742,7 @@ export default function App() {
             showHidden={settings.showHidden}
             splitOpen={splitOpen}
             terminalOpen={terminalOpen}
+            searching={recursiveSearching}
             searchRef={searchRef}
             addressFocusToken={addressToken}
             onBack={() => goHistory(historyIndex - 1)}
@@ -1683,7 +1761,6 @@ export default function App() {
             onToggleSplit={toggleSplit}
             onToggleUsage={() => setUsageOpen(true)}
             onToggleTerminal={toggleTerminal}
-            onGlobalSearch={() => setGlobalSearchOpen(true)}
           />
 
           <div className="stage">
@@ -1728,6 +1805,7 @@ export default function App() {
               onDelete={openDeleteDialog}
               onCopyPath={() => copyPath(selectedEntries.map((entry) => entry.path).join('\r\n'))}
               onDropPaths={handleDropPaths}
+              showPath={recursiveActive}
             />
 
             <DetailsPane
@@ -1863,17 +1941,6 @@ export default function App() {
 
       {usageOpen ? (
         <UsagePanel rootPath={displayPath} onClose={() => setUsageOpen(false)} />
-      ) : null}
-
-      {globalSearchOpen ? (
-        <GlobalSearchPanel
-          rootPath={displayPath}
-          onClose={() => setGlobalSearchOpen(false)}
-          onOpenFolder={(path) => {
-            setGlobalSearchOpen(false)
-            navigate(path)
-          }}
-        />
       ) : null}
 
       {operationProgress ? (

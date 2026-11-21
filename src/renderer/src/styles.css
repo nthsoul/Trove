@@ -4257,3 +4257,30 @@ body.resizing-terminal {
 .terminal-panel-hidden {
   display: none !important;
 }
+
+.search-spinner {
+  animation: search-spin 900ms linear infinite;
+}
+
+@keyframes search-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.row-name-wrap {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.row-path {
+  overflow: hidden;
+  color: var(--faint);
+  font-family: var(--font-data);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
