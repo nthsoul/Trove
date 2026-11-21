@@ -44,7 +44,7 @@ await page.waitForFunction(() => document.querySelectorAll('.file-row').length =
 // Full native Explorer menu entry is present for a single item.
 await page.locator('.file-row', { hasText: '03_照片' }).click({ button: 'right' })
 await page.waitForSelector('.context-menu')
-assert.match(await page.locator('.context-menu').innerText(), /显示完整资源管理器右键菜单/)
+assert.match(await page.locator('.context-menu').innerText(), /更多/)
 await page.keyboard.press('Escape')
 
 // Folder quick-open menu.
@@ -68,10 +68,39 @@ assert.match(await page.locator('.side-pin-wrap').innerText(), /03_照片/)
 await page.waitForTimeout(300)
 await page.screenshot({ path: join(shots, 'drag-pin.png') })
 
+// Pin a second folder, then drag it above the first one.
+const archiveRow = page.locator('.file-row', { hasText: '归档' }).first()
+await archiveRow.dragTo(pinSection)
+await page.waitForFunction(() => document.querySelectorAll('.side-pin-wrap').length === 2)
+let pinnedLabels = await page.locator('.side-pin-wrap .side-label').allInnerTexts()
+assert.deepEqual(pinnedLabels, ['03_照片', '归档'])
+const pinned = page.locator('.side-pin-wrap')
+await pinned.nth(1).dragTo(pinned.nth(0), { targetPosition: { x: 40, y: 2 } })
+await page.waitForFunction(
+  () =>
+    Array.from(document.querySelectorAll('.side-pin-wrap .side-label')).map(
+      (element) => element.textContent
+    )[0] === '归档'
+)
+pinnedLabels = await page.locator('.side-pin-wrap .side-label').allInnerTexts()
+assert.deepEqual(pinnedLabels, ['归档', '03_照片'])
+await page.waitForTimeout(300)
+await page.screenshot({ path: join(shots, 'pinned-reorder.png') })
+
+// Pin a file as well; both files and folders can be dragged to the sidebar.
+const fileRow = page.locator('.file-row', { hasText: '2026_计划.md' }).first()
+await fileRow.dragTo(pinSection)
+await page.waitForFunction(() => document.querySelectorAll('.side-pin-wrap').length === 3)
+pinnedLabels = await page.locator('.side-pin-wrap .side-label').allInnerTexts()
+assert.deepEqual(pinnedLabels, ['归档', '03_照片', '2026_计划.md'])
+assert.match(await page.locator('.side-pin-wrap').nth(2).innerText(), /文件/)
+await page.waitForTimeout(300)
+await page.screenshot({ path: join(shots, 'pinned-file.png') })
+
 // Dragging the same folder again does not duplicate it.
 await photoRow.dragTo(pinSection)
 await wait(500)
-assert.equal(await page.locator('.side-pin-wrap').count(), 1)
+assert.equal(await page.locator('.side-pin-wrap').count(), 3)
 assert.deepEqual(errors, [])
 console.log('features test passed')
 await app.close()

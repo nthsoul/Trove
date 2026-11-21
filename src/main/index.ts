@@ -164,6 +164,11 @@ function registerIpc(): void {
     return listDirectory(String(target ?? ''))
   })
 
+  ipcMain.handle('fs:is-directory', async (_event, target: string) => {
+    if (typeof target !== 'string' || !target) return false
+    return isDirectory(target)
+  })
+
   ipcMain.handle('fs:resolve', async (_event, input: string) => {
     return normalizeInputPath(String(input ?? ''))
   })

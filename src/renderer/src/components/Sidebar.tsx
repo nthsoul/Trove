@@ -14,11 +14,14 @@ interface SidebarProps {
   quickAccess: QuickAccessItem[]
   pinnedFolders: string[]
   recentFolders: string[]
+  pinnedKinds: Record<string, boolean>
   drives: DriveInfo[]
   currentPath: string
   onNavigate: (path: string) => void
+  onOpenPinned: (path: string) => void
   onUnpin: (path: string) => void
   onPinDrop: (path: string) => void
+  onReorderPinned: (source: string, target: string, position: 'before' | 'after') => void
   onRefreshDrives: () => void
 }
 
@@ -26,14 +29,21 @@ export function Sidebar({
   quickAccess,
   pinnedFolders,
   recentFolders,
+  pinnedKinds,
   drives,
   currentPath,
   onNavigate,
+  onOpenPinned,
   onUnpin,
   onPinDrop,
+  onReorderPinned,
   onRefreshDrives
 }: SidebarProps) {
   const [dropActive, setDropActive] = useState(false)
+  const [pinDrag, setPinDrag] = useState<string | null>(null)
+  const [pinDrop, setPinDrop] = useState<{ path: string; position: 'before' | 'after' } | null>(
+    null
+  )
   const excluded = new Set(
     [...pinnedFolders, ...quickAccess.map((item) => item.path)].map((path) => path.toLowerCase())
   )
@@ -51,7 +61,11 @@ export function Sidebar({
         <section
           className={`side-section pin-section ${dropActive ? 'drop-active' : ''}`}
           onDragOver={(event) => {
-            if (!Array.from(event.dataTransfer.types).includes('application/x-trove-folder')) {
+            const types = Array.from(event.dataTransfer.types)
+            if (
+              !types.includes('application/x-trove-pin') &&
+              !types.includes('application/x-trove-folder')
+            ) {
               return
             }
             event.preventDefault()
@@ -65,7 +79,9 @@ export function Sidebar({
           onDrop={(event) => {
             event.preventDefault()
             setDropActive(false)
-            const path = event.dataTransfer.getData('application/x-trove-folder')
+            const path =
+              event.dataTransfer.getData('application/x-trove-pin') ||
+              event.dataTransfer.getData('application/x-trove-folder')
             if (path) onPinDrop(path)
           }}
         >
@@ -76,15 +92,78 @@ export function Sidebar({
           <div className="side-list">
             {pinnedFolders.map((path) => {
               const active = isInside(currentPath, path)
+              const dropPosition = pinDrop?.path === path ? pinDrop.position : null
               return (
-                <div key={path} className="side-pin-wrap">
+                <div
+                  key={path}
+                  className={`side-pin-wrap ${pinDrag === path ? 'dragging' : ''} ${
+                    dropPosition ? `drop-${dropPosition}` : ''
+                  }`}
+                  draggable
+                  onDragStart={(event) => {
+                    event.stopPropagation()
+                    event.dataTransfer.effectAllowed = 'move'
+                    event.dataTransfer.setData('application/x-trove-pinned', path)
+                    setPinDrag(path)
+                    setPinDrop(null)
+                  }}
+                  onDragOver={(event) => {
+                    if (
+                      !Array.from(event.dataTransfer.types).includes(
+                        'application/x-trove-pinned'
+                      )
+                    ) {
+                      return
+                    }
+                    event.preventDefault()
+                    event.stopPropagation()
+                    event.dataTransfer.dropEffect = 'move'
+                    const rect = event.currentTarget.getBoundingClientRect()
+                    const position: 'before' | 'after' =
+                      event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+                    setPinDrop({ path, position })
+                  }}
+                  onDragLeave={(event) => {
+                    if (
+                      event.currentTarget.contains(event.relatedTarget as Node | null)
+                    ) {
+                      return
+                    }
+                    setPinDrop((previous) => (previous?.path === path ? null : previous))
+                  }}
+                  onDrop={(event) => {
+                    if (
+                      !Array.from(event.dataTransfer.types).includes(
+                        'application/x-trove-pinned'
+                      )
+                    ) {
+                      return
+                    }
+                    event.preventDefault()
+                    event.stopPropagation()
+                    const source = event.dataTransfer.getData('application/x-trove-pinned')
+                    const position = dropPosition
+                    setPinDrop(null)
+                    setPinDrag(null)
+                    if (source && position && source !== path) {
+                      onReorderPinned(source, path, position)
+                    }
+                  }}
+                  onDragEnd={() => {
+                    setPinDrag(null)
+                    setPinDrop(null)
+                  }}
+                >
                   <button
                     className={`side-item ${active ? 'active' : ''}`}
-                    onClick={() => onNavigate(path)}
-                    title={path}
+                    onClick={() => onOpenPinned(path)}
+                    title={`${path}\n拖动可调整固定顺序`}
                   >
                     <Pin size={14} strokeWidth={1.7} className="side-icon pin-icon" />
                     <span className="side-label">{basenamePath(path)}</span>
+                    {pinnedKinds[path.toLowerCase()] === false ? (
+                      <span className="side-kind">文件</span>
+                    ) : null}
                   </button>
                   <button
                     className="side-unpin"

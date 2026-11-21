@@ -172,20 +172,18 @@ export function DetailsPane({
             >
               <Copy size={15} strokeWidth={1.7} />
             </button>
-            {single.isDirectory ? (
-              <button
-                className={`icon-action ${pinned ? 'active' : ''}`}
-                onClick={() => onTogglePin(single)}
-                aria-label={pinned ? '取消固定到边栏' : '固定到边栏'}
-                data-tip={pinned ? '取消固定' : '固定到边栏'}
-              >
-                {pinned ? (
-                  <PinOff size={15} strokeWidth={1.7} />
-                ) : (
-                  <Pin size={15} strokeWidth={1.7} />
-                )}
-              </button>
-            ) : null}
+            <button
+              className={`icon-action ${pinned ? 'active' : ''}`}
+              onClick={() => onTogglePin(single)}
+              aria-label={pinned ? '取消固定到边栏' : '固定到边栏'}
+              data-tip={pinned ? '取消固定' : '固定到边栏'}
+            >
+              {pinned ? (
+                <PinOff size={15} strokeWidth={1.7} />
+              ) : (
+                <Pin size={15} strokeWidth={1.7} />
+              )}
+            </button>
           </div>
 
           <div className="meta-section">

@@ -21,7 +21,7 @@ await page.waitForFunction(() => document.querySelectorAll('.file-row').length =
 
 await page.locator('.file-row', { hasText: '03_照片' }).click({ button: 'right' })
 await page.waitForSelector('.context-menu')
-await page.getByRole('menuitem', { name: '显示完整资源管理器右键菜单' }).click()
+await page.getByRole('menuitem', { name: '更多' }).click()
 await wait(1200)
 
 const tasks = execFileSync('tasklist', ['/FI', 'IMAGENAME eq ShellContextMenu.exe'], {

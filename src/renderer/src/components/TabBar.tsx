@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Clock3,
   Copy,
+  File,
   Folder,
   HardDrive,
   Plus,
@@ -29,12 +30,14 @@ interface TabBarProps {
   quickAccess: QuickAccessItem[]
   pinnedFolders: string[]
   recentFolders: string[]
+  pinnedKinds: Record<string, boolean>
   drives: DriveInfo[]
   currentPath: string
   onActivate: (id: string) => void
   onClose: (id: string) => void
   onNewTab: () => void
   onNavigate: (path: string) => void
+  onOpenPinned: (path: string) => void
   onOpenNewTab: (path: string) => void
   onDuplicate: (id: string) => void
   onCloseOthers: (id: string) => void
@@ -52,12 +55,14 @@ export function TabBar({
   quickAccess,
   pinnedFolders,
   recentFolders,
+  pinnedKinds,
   drives,
   currentPath,
   onActivate,
   onClose,
   onNewTab,
   onNavigate,
+  onOpenPinned,
   onOpenNewTab,
   onDuplicate,
   onCloseOthers
@@ -132,8 +137,20 @@ export function TabBar({
     onOpenNewTab(path)
   }
 
+  const openPinnedPath = (path: string): void => {
+    setQuickOpen(false)
+    onOpenPinned(path)
+  }
+
   const quickRows = (
-    items: Array<{ label: string; path: string; icon: LucideIcon; meta?: string }>
+    items: Array<{
+      label: string
+      path: string
+      icon: LucideIcon
+      meta?: string
+      onSelect?: () => void
+      allowNewTab?: boolean
+    }>
   ) =>
     items.map((item) => {
       const Icon = item.icon
@@ -141,21 +158,26 @@ export function TabBar({
         <div className="quick-row" key={`${item.path}-${item.label}`}>
           <button
             className="quick-main"
-            onClick={() => openPath(item.path)}
+            onClick={() => {
+              if (item.onSelect) item.onSelect()
+              else openPath(item.path)
+            }}
             title={`${item.label}\n${item.path}`}
           >
             <Icon size={14.5} strokeWidth={1.6} className="quick-icon" />
             <span className="quick-label">{item.label}</span>
             {item.meta ? <span className="quick-meta">{item.meta}</span> : null}
           </button>
-          <button
-            className="quick-new"
-            onClick={() => openPathInNewTab(item.path)}
-            data-tip="在新标签页中打开"
-            aria-label={`在新标签页中打开 ${item.label}`}
-          >
-            <Plus size={13} strokeWidth={1.9} />
-          </button>
+          {item.allowNewTab === false ? null : (
+            <button
+              className="quick-new"
+              onClick={() => openPathInNewTab(item.path)}
+              data-tip="在新标签页中打开"
+              aria-label={`在新标签页中打开 ${item.label}`}
+            >
+              <Plus size={13} strokeWidth={1.9} />
+            </button>
+          )}
         </div>
       )
     })
@@ -284,11 +306,16 @@ export function TabBar({
               <div className="quick-section">
                 <div className="quick-section-title">已固定</div>
                 {quickRows(
-                  pinnedFolders.map((path) => ({
-                    label: basenamePath(path),
-                    path,
-                    icon: Star
-                  }))
+                  pinnedFolders.map((path) => {
+                    const isFile = pinnedKinds[path.toLowerCase()] === false
+                    return {
+                      label: basenamePath(path),
+                      path,
+                      icon: isFile ? File : Star,
+                      onSelect: () => openPinnedPath(path),
+                      allowNewTab: !isFile
+                    }
+                  })
                 )}
               </div>
             ) : null}

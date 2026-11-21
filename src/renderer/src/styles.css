@@ -787,9 +787,46 @@ input {
   white-space: nowrap;
 }
 
+.side-kind {
+  flex: 0 0 auto;
+  color: var(--faint);
+  font-family: var(--font-data);
+  font-size: 8.5px;
+  letter-spacing: 0.02em;
+}
+
 .side-pin-wrap {
   position: relative;
   display: flex;
+}
+
+.side-pin-wrap[draggable='true'] .side-item {
+  cursor: grab;
+}
+
+.side-pin-wrap.dragging {
+  opacity: 0.42;
+}
+
+.side-pin-wrap.drop-before::before,
+.side-pin-wrap.drop-after::after {
+  content: '';
+  position: absolute;
+  right: 5px;
+  left: 5px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.side-pin-wrap.drop-before::before {
+  top: -1px;
+}
+
+.side-pin-wrap.drop-after::after {
+  bottom: -1px;
 }
 
 .side-pin-wrap .side-item {

@@ -45,7 +45,7 @@ interface ExplorerProps {
   onOpenSelected: () => void
   onOpenWith: (entry: FsEntry) => void
   onOpenWithMenu: (entry: FsEntry, event: ReactMouseEvent) => void
-  onFolderDragStart: (entry: FsEntry, event: ReactDragEvent<HTMLElement>) => void
+  onEntryDragStart: (entry: FsEntry, event: ReactDragEvent<HTMLElement>) => void
   openWithLabel: string
   OpenWithIcon: LucideIcon
   onContextMenu: (event: ReactMouseEvent, entry: FsEntry | null) => void
@@ -73,7 +73,7 @@ interface RowProps {
   onRequestSize: ExplorerProps['onRequestSize']
   onOpenWith: ExplorerProps['onOpenWith']
   onOpenWithMenu: ExplorerProps['onOpenWithMenu']
-  onFolderDragStart: ExplorerProps['onFolderDragStart']
+  onEntryDragStart: ExplorerProps['onEntryDragStart']
   openWithLabel: string
   OpenWithIcon: LucideIcon
 }
@@ -90,7 +90,7 @@ function DetailsRow({
   onRequestSize,
   onOpenWith,
   onOpenWithMenu,
-  onFolderDragStart,
+  onEntryDragStart,
   openWithLabel,
   OpenWithIcon
 }: RowProps) {
@@ -110,8 +110,8 @@ function DetailsRow({
       role="option"
       aria-selected={selected}
       title={entry.path}
-      draggable={entry.isDirectory}
-      onDragStart={(event) => onFolderDragStart(entry, event)}
+      draggable
+      onDragStart={(event) => onEntryDragStart(entry, event)}
       onMouseDown={(event) => {
         if (event.button !== 0) return
         event.currentTarget
@@ -190,7 +190,7 @@ interface TileProps {
   onRequestSize: ExplorerProps['onRequestSize']
   onOpenWith: ExplorerProps['onOpenWith']
   onOpenWithMenu: ExplorerProps['onOpenWithMenu']
-  onFolderDragStart: ExplorerProps['onFolderDragStart']
+  onEntryDragStart: ExplorerProps['onEntryDragStart']
   openWithLabel: string
   OpenWithIcon: LucideIcon
   scrollRoot: HTMLElement | null
@@ -207,7 +207,7 @@ function GridTile({
   onRequestSize,
   onOpenWith,
   onOpenWithMenu,
-  onFolderDragStart,
+  onEntryDragStart,
   openWithLabel,
   OpenWithIcon,
   scrollRoot
@@ -241,8 +241,8 @@ function GridTile({
       role="option"
       aria-selected={selected}
       title={entry.path}
-      draggable={entry.isDirectory}
-      onDragStart={(event) => onFolderDragStart(entry, event)}
+      draggable
+      onDragStart={(event) => onEntryDragStart(entry, event)}
       onMouseDown={(event) => {
         if (event.button !== 0) return
         event.currentTarget
@@ -342,7 +342,7 @@ export function Explorer(props: ExplorerProps) {
     onOpenSelected,
     onOpenWith,
     onOpenWithMenu,
-    onFolderDragStart,
+    onEntryDragStart,
     openWithLabel,
     OpenWithIcon,
     onContextMenu,
@@ -671,7 +671,7 @@ export function Explorer(props: ExplorerProps) {
                         onRequestSize={onRequestSize}
                         onOpenWith={onOpenWith}
                         onOpenWithMenu={onOpenWithMenu}
-                        onFolderDragStart={onFolderDragStart}
+                        onEntryDragStart={onEntryDragStart}
                         openWithLabel={openWithLabel}
                         OpenWithIcon={OpenWithIcon}
                       />
@@ -714,7 +714,7 @@ export function Explorer(props: ExplorerProps) {
                   onRequestSize={onRequestSize}
                   onOpenWith={onOpenWith}
                   onOpenWithMenu={onOpenWithMenu}
-                  onFolderDragStart={onFolderDragStart}
+                  onEntryDragStart={onEntryDragStart}
                   openWithLabel={openWithLabel}
                   OpenWithIcon={OpenWithIcon}
                   scrollRoot={gridRoot}

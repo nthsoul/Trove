@@ -20,11 +20,24 @@ internal static class Program
             owner.StartPosition = FormStartPosition.Manual;
             owner.Location = new Point(-32000, -32000);
             owner.Size = new Size(1, 1);
-            owner.Opacity = 0;
+            owner.Opacity = 0.01;
+            owner.TopMost = true;
             owner.Shown += delegate
             {
                 try
                 {
+                    SetWindowPos(
+                        owner.Handle,
+                        new IntPtr(-1), // HWND_TOPMOST
+                        0,
+                        0,
+                        0,
+                        0,
+                        0x0001 | 0x0002 // SWP_NOSIZE | SWP_NOMOVE
+                    );
+                    SetForegroundWindow(owner.Handle);
+                    SetActiveWindow(owner.Handle);
+                    BringWindowToTop(owner.Handle);
                     ShowShellMenu(owner.Handle, path);
                 }
                 catch
@@ -145,6 +158,23 @@ internal static class Program
 
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out POINT lpPoint);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(
+        IntPtr hWnd,
+        IntPtr hWndInsertAfter,
+        int x,
+        int y,
+        int cx,
+        int cy,
+        uint flags
+    );
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetActiveWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT

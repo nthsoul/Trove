@@ -128,6 +128,7 @@ export interface SetThemeRequest {
 export interface TroveApi {
   bootstrap(): Promise<Bootstrap>
   listDirectory(path: string): Promise<DirListing>
+  isDirectory(path: string): Promise<boolean>
   resolvePath(input: string): Promise<string>
   getFileIcon(path: string, large: boolean): Promise<string | null>
   getThumbnail(path: string): Promise<string | null>

@@ -2,7 +2,22 @@ import { app } from 'electron'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import koffi from 'koffi'
 import type { OperationResult } from '../shared/types'
+
+let allowForeground: ((processId: number) => boolean) | null = null
+let foregroundInitialized = false
+
+function grantForegroundPermission(): void {
+  if (process.platform !== 'win32' || foregroundInitialized) return
+  foregroundInitialized = true
+  try {
+    const user32 = koffi.load('user32.dll')
+    allowForeground = user32.func('bool __stdcall AllowSetForegroundWindow(int dwProcessId)')
+  } catch (error) {
+    console.error('[trove] could not prepare native menu foreground', error)
+  }
+}
 
 function helperPath(): string {
   return app.isPackaged
@@ -21,7 +36,13 @@ export function showNativeContextMenu(path: string): OperationResult {
   if (!path || !existsSync(path)) {
     return { ok: false, error: '项目不存在或无法访问。' }
   }
+  grantForegroundPermission()
   try {
+    try {
+      allowForeground?.(-1)
+    } catch {
+      // Some Windows builds restrict this call; the helper still tries.
+    }
     const child = spawn(helper, [path], {
       detached: false,
       stdio: 'ignore',

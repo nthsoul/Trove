@@ -149,6 +149,7 @@ export default function App() {
   const [quickAccess, setQuickAccess] = useState<QuickAccessItem[]>([])
   const [drives, setDrives] = useState<DriveInfo[]>([])
   const [folderOpeners, setFolderOpeners] = useState<FolderOpener[]>([])
+  const [pinnedKinds, setPinnedKinds] = useState<Record<string, boolean>>({})
   const [version, setVersion] = useState('1.0.0')
   const [tabs, setTabs] = useState<ExplorerTab[]>(() => [createTab()])
   const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0].id)
@@ -377,6 +378,29 @@ export default function App() {
       })
     })
   }, [])
+
+  useEffect(() => {
+    let alive = true
+    const paths = settings.pinnedFolders
+    if (paths.length === 0) {
+      setPinnedKinds({})
+      return
+    }
+    void Promise.all(
+      paths.map(async (path) => {
+        try {
+          return [path.toLowerCase(), await window.trove.isDirectory(path)] as const
+        } catch {
+          return [path.toLowerCase(), false] as const
+        }
+      })
+    ).then((entries) => {
+      if (alive) setPinnedKinds(Object.fromEntries(entries))
+    })
+    return () => {
+      alive = false
+    }
+  }, [settings.pinnedFolders])
 
   const effectiveDark =
     settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
@@ -776,24 +800,23 @@ export default function App() {
     []
   )
 
-  const handleFolderDragStart = useCallback(
+  const handleEntryDragStart = useCallback(
     (entry: FsEntry, event: ReactDragEvent<HTMLElement>): void => {
-      if (!entry.isDirectory) {
-        event.preventDefault()
-        return
-      }
       event.dataTransfer.effectAllowed = 'copy'
-      event.dataTransfer.setData('application/x-trove-folder', entry.path)
+      event.dataTransfer.setData('application/x-trove-pin', entry.path)
+      if (entry.isDirectory) {
+        event.dataTransfer.setData('application/x-trove-folder', entry.path)
+      }
       event.dataTransfer.setData('text/plain', entry.path)
     },
     []
   )
 
-  const pinDroppedFolder = useCallback(
+  const pinDroppedPath = useCallback(
     (path: string): void => {
       if (!path) return
       if (settings.pinnedFolders.some((item) => samePath(item, path))) {
-        showToast('这个文件夹已经固定')
+        showToast('这个项目已经固定')
         return
       }
       const next = [...settings.pinnedFolders, path]
@@ -802,6 +825,35 @@ export default function App() {
       showToast('已固定到边栏')
     },
     [settings.pinnedFolders, showToast]
+  )
+
+  const reorderPinned = useCallback(
+    (source: string, target: string, position: 'before' | 'after'): void => {
+      const list = [...settings.pinnedFolders]
+      const from = list.findIndex((item) => samePath(item, source))
+      if (from < 0) return
+      const [item] = list.splice(from, 1)
+      const targetIndex = list.findIndex((entry) => samePath(entry, target))
+      if (targetIndex < 0) return
+      list.splice(position === 'after' ? targetIndex + 1 : targetIndex, 0, item)
+      setSettings((previous) => ({ ...previous, pinnedFolders: list }))
+      void window.trove.updateSettings({ pinnedFolders: list })
+    },
+    [settings.pinnedFolders]
+  )
+
+  const openPinned = useCallback(
+    async (path: string): Promise<void> => {
+      const knownKind = pinnedKinds[path.toLowerCase()]
+      const directory = knownKind ?? (await window.trove.isDirectory(path))
+      if (directory) {
+        navigate(path)
+        return
+      }
+      const result = await window.trove.openPath(path)
+      if (!result.ok) showToast(result.error ?? '无法打开这个固定项目。', 'error')
+    },
+    [navigate, pinnedKinds, showToast]
   )
 
   const togglePinned = useCallback(
@@ -1062,7 +1114,7 @@ export default function App() {
   const menuSingle = menuTargets.length === 1 ? menuTargets[0] : null
   const menuEntry = menuSingle ?? menuTargets[0] ?? null
   const menuPinned = Boolean(
-    menuSingle?.isDirectory &&
+    menuSingle &&
       settings.pinnedFolders.some((item) => samePath(item, menuSingle.path))
   )
 
@@ -1076,20 +1128,20 @@ export default function App() {
       onSelect: () => openTargets(menuTargets)
     })
     if (menuSingle?.isDirectory) {
-      contextItems.push(
-        {
-          id: 'open-tab',
-          label: '在新标签页中打开',
-          icon: SquarePlus,
-          onSelect: () => openNewTab(menuSingle.path)
-        },
-        {
-          id: 'pin',
-          label: menuPinned ? '取消固定到边栏' : '固定到边栏',
-          icon: menuPinned ? PinOff : Pin,
-          onSelect: () => togglePinned(menuSingle.path)
-        }
-      )
+      contextItems.push({
+        id: 'open-tab',
+        label: '在新标签页中打开',
+        icon: SquarePlus,
+        onSelect: () => openNewTab(menuSingle.path)
+      })
+    }
+    if (menuSingle) {
+      contextItems.push({
+        id: 'pin',
+        label: menuPinned ? '取消固定到边栏' : '固定到边栏',
+        icon: menuPinned ? PinOff : Pin,
+        onSelect: () => togglePinned(menuSingle.path)
+      })
     }
     contextItems.push(
       { separator: true },
@@ -1113,7 +1165,7 @@ export default function App() {
         { separator: true },
         {
           id: 'native-menu',
-          label: '显示完整资源管理器右键菜单',
+          label: '更多',
           icon: MoreHorizontal,
           onSelect: () => {
             void window.trove
@@ -1252,12 +1304,14 @@ export default function App() {
         quickAccess={quickAccess}
         pinnedFolders={settings.pinnedFolders}
         recentFolders={settings.recentFolders}
+        pinnedKinds={pinnedKinds}
         drives={drives}
         currentPath={currentPath}
         onActivate={activateTab}
         onClose={closeTab}
         onNewTab={() => openNewTab()}
         onNavigate={navigate}
+        onOpenPinned={openPinned}
         onOpenNewTab={openNewTab}
         onDuplicate={duplicateTab}
         onCloseOthers={closeOtherTabs}
@@ -1268,11 +1322,14 @@ export default function App() {
           quickAccess={quickAccess}
           pinnedFolders={settings.pinnedFolders}
           recentFolders={settings.recentFolders}
+          pinnedKinds={pinnedKinds}
           drives={drives}
           currentPath={currentPath}
           onNavigate={navigate}
+          onOpenPinned={openPinned}
           onUnpin={togglePinned}
-          onPinDrop={pinDroppedFolder}
+          onPinDrop={pinDroppedPath}
+          onReorderPinned={reorderPinned}
           onRefreshDrives={() => {
             void window.trove.refreshDrives().then(setDrives)
           }}
@@ -1328,7 +1385,7 @@ export default function App() {
               onOpenSelected={() => openTargets(selectedEntries)}
               onOpenWith={openPreferred}
               onOpenWithMenu={showOpenWithMenu}
-              onFolderDragStart={handleFolderDragStart}
+              onEntryDragStart={handleEntryDragStart}
               openWithLabel={preferredOpener.label}
               OpenWithIcon={openerIcon(preferredOpener.kind)}
               onContextMenu={handleContextMenu}

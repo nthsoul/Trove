@@ -23,6 +23,7 @@ function subscribe<T>(channel: string, callback: (payload: T) => void): () => vo
 const api: TroveApi = {
   bootstrap: () => ipcRenderer.invoke('app:bootstrap') as Promise<Bootstrap>,
   listDirectory: (path) => ipcRenderer.invoke('fs:list', path) as Promise<DirListing>,
+  isDirectory: (path) => ipcRenderer.invoke('fs:is-directory', path) as Promise<boolean>,
   resolvePath: (input) => ipcRenderer.invoke('fs:resolve', input) as Promise<string>,
   getFileIcon: (path, large) =>
     ipcRenderer.invoke('fs:icon', path, large) as Promise<string | null>,
