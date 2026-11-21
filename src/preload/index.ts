@@ -51,7 +51,6 @@ const api: TroveApi = {
   updateSettings: (patch: Partial<AppSettings>) =>
     ipcRenderer.invoke('app:settings:update', patch) as Promise<AppSettings>,
   refreshDrives: () => ipcRenderer.invoke('app:drives:refresh') as Promise<DriveInfo[]>,
-  newWindow: (path) => ipcRenderer.invoke('window:new', path) as Promise<void>,
   setPinned: (pinned) =>
     ipcRenderer.invoke('window:pin', pinned) as Promise<WindowStateInfo>,
   getWindowState: () => ipcRenderer.invoke('window:state') as Promise<WindowStateInfo>,

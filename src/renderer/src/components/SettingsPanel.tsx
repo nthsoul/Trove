@@ -142,7 +142,7 @@ export function SettingsPanel({ settings, version, onUpdate, onClose }: Settings
       <section className="settings-section">
         <div className="settings-label">快捷键</div>
         <div className="shortcut-grid">
-          <div><span>新建窗口</span><kbd>Ctrl N</kbd></div>
+          <div><span>新建标签页</span><kbd>Ctrl N</kbd></div>
           <div><span>搜索此文件夹</span><kbd>Ctrl F</kbd></div>
           <div><span>编辑路径</span><kbd>Ctrl L</kbd></div>
           <div><span>刷新</span><kbd>F5</kbd></div>

@@ -150,7 +150,6 @@ export interface TroveApi {
   copyText(text: string): Promise<void>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
   refreshDrives(): Promise<DriveInfo[]>
-  newWindow(path?: string): Promise<void>
   setPinned(pinned: boolean): Promise<WindowStateInfo>
   getWindowState(): Promise<WindowStateInfo>
   setWindowTitle(title: string): Promise<void>

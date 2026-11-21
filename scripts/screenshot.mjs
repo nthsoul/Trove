@@ -105,19 +105,15 @@ if (await pin.count()) {
   await page.screenshot({ path: join(shotDir, 'pinned.png') })
 }
 
-// Multi-window
-const before = app.windows().length
-await page.getByRole('button', { name: '新建窗口' }).click()
-await page.waitForTimeout(1600)
-const after = app.windows().length
-console.log(`windows: ${before} -> ${after}`)
-if (after > before) {
-  const pages = app.windows()
-  const second = pages[pages.length - 1]
-  console.log('second title:', await second.title())
-  await second.screenshot({ path: join(shotDir, 'second-window.png') })
-  await second.close()
-}
+// New tab in the same (only) window
+const beforeWindows = app.windows().length
+await page.locator('.tb-button[aria-label="新建标签页"]').click()
+await page.waitForFunction(() => document.querySelectorAll('.tab').length === 2)
+await page.waitForTimeout(800)
+console.log(`windows: ${beforeWindows} -> ${app.windows().length}`)
+await page.screenshot({ path: join(shotDir, 'new-tab.png') })
+await page.locator('.tab.active .tab-close').click()
+await page.waitForFunction(() => document.querySelectorAll('.tab').length === 1)
 
 await app.close()
 console.log('done')

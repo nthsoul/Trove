@@ -6,7 +6,6 @@ import {
   Folder,
   HardDrive,
   Plus,
-  SquarePlus,
   Star,
   X
 } from 'lucide-react'
@@ -37,7 +36,6 @@ interface TabBarProps {
   onNewTab: () => void
   onNavigate: (path: string) => void
   onOpenNewTab: (path: string) => void
-  onOpenNewWindow: (path: string) => void
   onDuplicate: (id: string) => void
   onCloseOthers: (id: string) => void
 }
@@ -61,7 +59,6 @@ export function TabBar({
   onNewTab,
   onNavigate,
   onOpenNewTab,
-  onOpenNewWindow,
   onDuplicate,
   onCloseOthers
 }: TabBarProps) {
@@ -121,13 +118,6 @@ export function TabBar({
         icon: X,
         disabled: tabs.length <= 1,
         onSelect: () => onCloseOthers(menuTab.id)
-      },
-      { separator: true },
-      {
-        id: 'new-window',
-        label: '在新窗口中打开',
-        icon: SquarePlus,
-        onSelect: () => onOpenNewWindow(menuTab.path)
       }
     )
   }

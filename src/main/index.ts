@@ -313,11 +313,6 @@ function registerIpc(): void {
     await shell.openExternal(url)
   })
 
-  ipcMain.handle('window:new', async (_event, target?: string) => {
-    const initial = typeof target === 'string' && target ? target : null
-    windows.create(initial)
-  })
-
   ipcMain.handle('window:state', async (event) => {
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!window) throw new Error('窗口不可用。')
@@ -398,17 +393,8 @@ const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
-  app.on('second-instance', (_event, argv) => {
-    const requested = parseCliPath(argv)
-    if (requested) {
-      const resolved = resolveExistingPath(requested)
-      if (resolved) {
-        windows.create(resolved)
-        return
-      }
-    }
-    const all = windows?.getAll() ?? []
-    const existing = all[0]
+  app.on('second-instance', () => {
+    const existing = windows?.getAll()[0]
     if (existing) {
       if (existing.isMinimized()) existing.restore()
       existing.show()

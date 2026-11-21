@@ -95,6 +95,14 @@ const closeOthers = page.getByRole('menuitem', { name: '关闭其他标签页' }
 assert.equal(await closeOthers.isDisabled(), true)
 await page.keyboard.press('Escape')
 
+// Ctrl+N opens a tab, not another window.
+const windowCount = app.windows().length
+await page.keyboard.press('Control+n')
+await page.waitForFunction(() => document.querySelectorAll('.tab').length === 2)
+assert.equal(app.windows().length, windowCount)
+await page.keyboard.press('Control+w')
+await page.waitForFunction(() => document.querySelectorAll('.tab').length === 1)
+
 // URL shortcut should not open a dialog
 assert.deepEqual(errors, [])
 console.log('tabs test passed')

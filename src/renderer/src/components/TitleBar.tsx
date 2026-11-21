@@ -3,7 +3,7 @@ import { Pin, Settings, SquarePlus } from 'lucide-react'
 interface TitleBarProps {
   isPinned: boolean
   onPin: () => void
-  onNewWindow: () => void
+  onNewTab: () => void
   onSettings: () => void
   onHome: () => void
 }
@@ -11,7 +11,7 @@ interface TitleBarProps {
 export function TitleBar({
   isPinned,
   onPin,
-  onNewWindow,
+  onNewTab,
   onSettings,
   onHome
 }: TitleBarProps) {
@@ -41,9 +41,9 @@ export function TitleBar({
         </button>
         <button
           className="tb-button"
-          onClick={onNewWindow}
-          data-tip="新建窗口  Ctrl+N"
-          aria-label="新建窗口"
+          onClick={onNewTab}
+          data-tip="新建标签页  Ctrl+N"
+          aria-label="新建标签页"
         >
           <SquarePlus size={16} strokeWidth={1.6} />
         </button>

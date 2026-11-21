@@ -31,6 +31,13 @@ export class WindowManager {
   }
 
   create(initialPath?: string | null): BrowserWindow {
+    const existing = this.getAll()[0]
+    if (existing) {
+      if (existing.isMinimized()) existing.restore()
+      existing.show()
+      existing.focus()
+      return existing
+    }
     const settings = this.settings.get()
     const isDark =
       settings.theme === 'dark' ||

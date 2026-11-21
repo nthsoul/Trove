@@ -140,17 +140,23 @@ assert.equal(
   false
 )
 
-// New window from the context menu
-const before = app.windows().length
+// New tab from the context menu, still only one top-level window.
+const beforeTabs = await page.locator('.tab').count()
+const beforeWindows = app.windows().length
 await page.locator('.file-row').first().click({ button: 'right' })
-await page.getByRole('menuitem', { name: '在新窗口中打开' }).click()
-await wait(1500)
-assert.equal(app.windows().length, before + 1)
-const second = app.windows()[app.windows().length - 1]
-assert.match(await second.title(), /03_照片/)
-await second.close()
-await wait(500)
-assert.equal(app.windows().length, before)
+await page.getByRole('menuitem', { name: '在新标签页中打开' }).click()
+await page.waitForFunction(
+  (count) => document.querySelectorAll('.tab').length === count,
+  beforeTabs + 1
+)
+await wait(800)
+assert.equal(app.windows().length, beforeWindows)
+assert.match(await page.locator('.tab.active .tab-title').innerText(), /03_照片/)
+await page.locator('.tab.active .tab-close').click()
+await page.waitForFunction(
+  (count) => document.querySelectorAll('.tab').length === count,
+  beforeTabs
+)
 
 // Dark theme
 await page.getByRole('button', { name: '设置' }).click()

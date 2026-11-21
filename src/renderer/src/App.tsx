@@ -821,9 +821,9 @@ export default function App() {
     void window.trove.setPinned(!windowState.isPinned).then(setWindowState)
   }, [windowState.isPinned])
 
-  const newWindow = useCallback((): void => {
-    void window.trove.newWindow(currentPath || undefined)
-  }, [currentPath])
+  const newTabShortcut = useCallback((): void => {
+    openNewTab()
+  }, [openNewTab])
 
   const openRenameDialog = useCallback((): void => {
     if (selectedEntries.length !== 1) return
@@ -974,7 +974,7 @@ export default function App() {
       }
       if (mod && !event.shiftKey && event.key.toLowerCase() === 'n') {
         event.preventDefault()
-        newWindow()
+        newTabShortcut()
         return
       }
       if (mod && event.key.toLowerCase() === 'l') {
@@ -1041,7 +1041,7 @@ export default function App() {
     goHistory,
     history.length,
     historyIndex,
-    newWindow,
+    newTabShortcut,
     openDeleteDialog,
     openNewTab,
     openRenameDialog,
@@ -1082,12 +1082,6 @@ export default function App() {
           label: '在新标签页中打开',
           icon: SquarePlus,
           onSelect: () => openNewTab(menuSingle.path)
-        },
-        {
-          id: 'open-window',
-          label: '在新窗口中打开',
-          icon: SquarePlus,
-          onSelect: () => void window.trove.newWindow(menuSingle.path)
         },
         {
           id: 'pin',
@@ -1241,7 +1235,7 @@ export default function App() {
       <TitleBar
         isPinned={windowState.isPinned}
         onPin={toggleWindowPin}
-        onNewWindow={newWindow}
+        onNewTab={newTabShortcut}
         onSettings={() => setSettingsOpen(true)}
         onHome={goHome}
       />
@@ -1265,7 +1259,6 @@ export default function App() {
         onNewTab={() => openNewTab()}
         onNavigate={navigate}
         onOpenNewTab={openNewTab}
-        onOpenNewWindow={(path) => void window.trove.newWindow(path)}
         onDuplicate={duplicateTab}
         onCloseOthers={closeOtherTabs}
       />
