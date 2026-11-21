@@ -1,0 +1,23 @@
+{
+  "theme": "system",
+  "view": "details",
+  "detailsPane": true,
+  "showHidden": false,
+  "sort": {
+    "key": "name",
+    "direction": "asc"
+  },
+  "pinnedFolders": [],
+  "recentFolders": [
+    "D:\\01_Workspace\\01_AUTOSAR_Code",
+    "D:\\01_Workspace",
+    "D:\\",
+    "C:\\",
+    "D:\\04_AISpace\\02_WinExeApp\\01_FileExplorer"
+  ],
+  "lastPath": "D:\\01_Workspace\\01_AUTOSAR_Code",
+  "windowBounds": {
+    "width": 1384,
+    "height": 809
+  }
+}

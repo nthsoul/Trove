@@ -161,10 +161,12 @@ async function moveEntry(
 
 export async function collectConflicts(
   sources: string[],
-  destination: string
+  destination: string,
+  skipSources?: Set<string>
 ): Promise<FileConflict[]> {
   const conflicts: FileConflict[] = []
   for (const source of sources) {
+    if (skipSources?.has(source)) continue
     const target = join(destination, basename(source))
     if (await exists(target)) {
       conflicts.push({ source, target, name: basename(source) })
@@ -204,11 +206,19 @@ export async function copyOrMove(
   if (!stat?.isDirectory()) return { ok: false, error: '目标不是文件夹。' }
   const valid = sources.filter(Boolean).map((source) => resolve(source))
   if (valid.length === 0) return { ok: false, error: '没有要操作的项目。' }
-  if (kind === 'move' && valid.some((source) => isSubPath(source, destinationPath))) {
-    return { ok: false, error: '不能把文件夹移动到它自己里面。' }
+  if (valid.some((source) => isSubPath(source, destinationPath))) {
+    return { ok: false, error: '不能把文件夹复制或移动到它自己里面。' }
   }
 
-  const conflicts = await collectConflicts(valid, destinationPath)
+  const inPlaceSources = new Set(
+    kind === 'copy'
+      ? valid.filter(
+          (source) =>
+            dirname(source).toLowerCase() === destinationPath.toLowerCase()
+        )
+      : []
+  )
+  const conflicts = await collectConflicts(valid, destinationPath, inPlaceSources)
   if (conflicts.length > 0 && !policy) {
     return { ok: false, conflicts, error: '目标位置存在同名项目。' }
   }
@@ -247,10 +257,22 @@ export async function copyOrMove(
     for (const source of valid) {
       if (isCancelled(context)) break
       let target = join(destinationPath, basename(source))
-      if (await exists(target)) {
+      const inPlace = inPlaceSources.has(source)
+      const targetExisted = await exists(target)
+      if (inPlace) {
+        if (targetExisted) {
+          target = await uniqueTarget(target)
+        }
+        created.push(target)
+      } else if (targetExisted) {
         if (resolvedPolicy === 'skip') continue
-        if (resolvedPolicy === 'rename') target = await uniqueTarget(target)
-        else overwritten = true
+        if (resolvedPolicy === 'rename') {
+          target = await uniqueTarget(target)
+          created.push(target)
+        } else {
+          overwritten = true
+          await fs.rm(target, { recursive: true, force: true })
+        }
       } else {
         created.push(target)
       }

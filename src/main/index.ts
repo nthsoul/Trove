@@ -44,6 +44,7 @@ import {
   undoFileOperation
 } from './file-operations'
 import { cancelSearch, searchFiles } from './search'
+import { recyclePath } from './trash'
 import { listFolderOpeners, openFolderWith } from './openers'
 import { DARK_TITLEBAR, LIGHT_TITLEBAR, WindowManager, resolveExistingPath } from './windows'
 
@@ -248,7 +249,10 @@ function registerIpc(): void {
         return { ok: false, error: '不能删除驱动器根目录。' }
       }
       try {
-        await shell.trashItem(target)
+        const result = await recyclePath(target)
+        if (!result.ok) {
+          return { ok: false, error: `无法删除“${basename(target)}”：${result.error ?? '未知错误'}` }
+        }
         trashed += 1
       } catch (error) {
         return {

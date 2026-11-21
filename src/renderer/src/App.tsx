@@ -887,11 +887,7 @@ export default function App() {
   const pasteInto = useCallback(
     (destination?: string): void => {
       if (!clipboardState) return
-      const target =
-        destination ??
-        (selectedEntries.length === 1 && selectedEntries[0].isDirectory
-          ? selectedEntries[0].path
-          : displayPath)
+      const target = destination ?? displayPath
       if (!target) return
       void runFileOperation(
         clipboardState.mode === 'cut' ? 'move' : 'copy',
@@ -899,7 +895,7 @@ export default function App() {
         target
       )
     },
-    [clipboardState, displayPath, runFileOperation, selectedEntries]
+    [clipboardState, displayPath, runFileOperation]
   )
 
   const undoLastOperation = useCallback((): void => {
