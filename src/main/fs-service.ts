@@ -1,8 +1,12 @@
 import { app, nativeImage } from 'electron'
+import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join, parse, resolve, sep } from 'node:path'
+import { promisify } from 'node:util'
 import type { DirListing, DriveInfo, FsEntry } from '../shared/types'
 import { readWindowsAttributes } from './windows-attributes'
+
+const execFileAsync = promisify(execFile)
 
 const ICON_EXTENSIONS = new Set([
   '.exe',
@@ -15,6 +19,8 @@ const ICON_EXTENSIONS = new Set([
   '.cmd',
   '.ps1'
 ])
+
+const EMBEDDED_ICON_EXTENSIONS = new Set(['.exe', '.lnk', '.ico'])
 
 const THUMBNAIL_EXTENSIONS = new Set([
   '.jpg',
@@ -310,6 +316,40 @@ interface IconCacheEntry {
 const iconCache = new Map<string, IconCacheEntry>()
 const ICON_TTL = 1000 * 60 * 10
 
+async function extractEmbeddedIcon(target: string): Promise<string | null> {
+  if (process.platform !== 'win32') return null
+  const encodedPath = Buffer.from(target, 'utf8').toString('base64')
+  const script = [
+    'Add-Type -AssemblyName System.Drawing',
+    `$path = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encodedPath}'))`,
+    '$icon = [System.Drawing.Icon]::ExtractAssociatedIcon($path)',
+    'if ($null -eq $icon) { exit 2 }',
+    '$stream = New-Object System.IO.MemoryStream',
+    '$icon.ToBitmap().Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)',
+    '[Console]::Out.Write([Convert]::ToBase64String($stream.ToArray()))',
+    '$icon.Dispose()',
+    '$stream.Dispose()'
+  ].join('\r\n')
+  const encoded = Buffer.from(script, 'utf16le').toString('base64')
+  try {
+    const { stdout } = await execFileAsync(
+      join(
+        process.env.SystemRoot ?? 'C:\\Windows',
+        'System32',
+        'WindowsPowerShell',
+        'v1.0',
+        'powershell.exe'
+      ),
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+      { windowsHide: true, timeout: 12000, maxBuffer: 4 * 1024 * 1024 }
+    )
+    const base64 = stdout.trim()
+    return base64 ? `data:image/png;base64,${base64}` : null
+  } catch {
+    return null
+  }
+}
+
 export async function getFileIcon(target: string, large: boolean): Promise<string | null> {
   const ext = extname(target).toLowerCase()
   const usePathKey = ICON_EXTENSIONS.has(ext)
@@ -317,8 +357,14 @@ export async function getFileIcon(target: string, large: boolean): Promise<strin
   const cached = iconCache.get(key)
   if (cached && Date.now() - cached.at < ICON_TTL) return cached.url
   try {
-    const image = await app.getFileIcon(target, { size: large ? 'large' : 'normal' })
-    const url = image && !image.isEmpty() ? image.toDataURL() : null
+    const embedded = EMBEDDED_ICON_EXTENSIONS.has(ext)
+      ? await extractEmbeddedIcon(target)
+      : null
+    let url = embedded
+    if (!url) {
+      const image = await app.getFileIcon(target, { size: large ? 'large' : 'normal' })
+      url = image && !image.isEmpty() ? image.toDataURL() : null
+    }
     iconCache.set(key, { key, url, at: Date.now() })
     if (iconCache.size > 500) {
       const oldest = [...iconCache.entries()].sort((a, b) => a[1].at - b[1].at)[0]

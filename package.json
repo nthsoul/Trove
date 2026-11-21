@@ -1,7 +1,7 @@
 {
   "name": "trove-file-browser",
   "productName": "Trove",
-  "version": "1.4.8",
+  "version": "1.4.10",
   "description": "Trove — 一个安静、精致的 Windows 文件浏览器",
   "main": "./out/main/index.js",
   "author": "Trove",
@@ -62,6 +62,10 @@
       {
         "from": "build/ShellContextMenu.exe",
         "to": "ShellContextMenu.exe"
+      },
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
       }
     ],
     "electronDist": "node_modules/electron/dist",

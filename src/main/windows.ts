@@ -18,6 +18,13 @@ interface ManagedWindow {
 
 let windowSequence = 0
 
+function appIconPath(): string | undefined {
+  const candidate = app.isPackaged
+    ? join(process.resourcesPath, 'icon.ico')
+    : join(app.getAppPath(), 'build', 'icon.ico')
+  return existsSync(candidate) ? candidate : undefined
+}
+
 export class WindowManager {
   private readonly windows = new Map<number, ManagedWindow>()
   private readonly settings: SettingsStore
@@ -56,6 +63,7 @@ export class WindowManager {
       minWidth: 1080,
       minHeight: 620,
       show: false,
+      icon: appIconPath(),
       titleBarStyle: 'hidden',
       titleBarOverlay: {
         color: isDark ? DARK_TITLEBAR : LIGHT_TITLEBAR,
