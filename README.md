@@ -49,7 +49,7 @@ npm run typecheck   # 主进程 + 渲染进程类型检查
 npm run build       # 构建 out/
 npm run dist        # 构建并生成 dist/win-unpacked/
 npm run e2e         # Playwright 端到端验证（需要先运行 scripts/make-demo.py）
-npm run tabs        # 多标签页与快速访问专项验证
+npm run tabs        # 多标签页与快速访问专项验证（需要先运行 scripts/make-demo.py）
 npm run shots       # 重新生成 UI 截图（需要 demo 目录）
 ```
 
