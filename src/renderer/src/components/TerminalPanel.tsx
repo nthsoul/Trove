@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ClipboardPaste, Copy, SquareTerminal, Trash2, X } from 'lucide-react'
 import type { FsEntry } from '../../../shared/types'
+import { ContextMenu, type MenuEntry } from './ContextMenu'
 
 interface TerminalPanelProps {
   initialCwd: string
@@ -51,6 +52,11 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
   const [entries, setEntries] = useState<FsEntry[]>([])
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [suggestIndex, setSuggestIndex] = useState(0)
+  const [menu, setMenu] = useState<{
+    x: number
+    y: number
+    area: 'output' | 'input'
+  } | null>(null)
   const [height, setHeight] = useState(() => {
     const stored = Number(window.localStorage.getItem(TERMINAL_HEIGHT_KEY))
     return Number.isFinite(stored) && stored >= MIN_TERMINAL_HEIGHT
@@ -101,17 +107,18 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight })
   }, [lines, running])
 
-  const updateSuggestions = (value: string): void => {
+  const buildSuggestions = (value: string): Suggestion[] => {
     const tokenMatch = value.match(/([^\s]*)$/)
     const token = tokenMatch?.[1] ?? ''
-    const isPathCommand = /^(cd|sl|set-location)\s/i.test(value)
+    const isPathCommand = /^(cd|sl|set-location|pushd|dir|ls)\b/i.test(value)
     const hasPathSeparator = /[\\/]/.test(token)
-    if (isPathCommand || hasPathSeparator) {
+    const hasCommandArgument = /^\S+\s+/.test(value) && !token.startsWith('-')
+    if (isPathCommand || hasPathSeparator || hasCommandArgument) {
       const separator = Math.max(token.lastIndexOf('\\'), token.lastIndexOf('/'))
       const directoryPrefix = separator >= 0 ? token.slice(0, separator + 1) : ''
       const namePrefix = (separator >= 0 ? token.slice(separator + 1) : token).toLowerCase()
       const base = value.slice(0, value.length - token.length)
-      const matched = entries
+      return entries
         .filter((entry) => entry.name.toLowerCase().startsWith(namePrefix))
         .filter((entry) => (isPathCommand ? entry.isDirectory : true))
         .slice(0, 12)
@@ -120,21 +127,18 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
           label: entry.name,
           hint: entry.isDirectory ? '文件夹' : '文件'
         }))
-      setSuggestions(matched)
-      setSuggestIndex(0)
-      return
     }
 
     const needle = value.trim().toLowerCase()
-    if (!needle) {
-      setSuggestions([])
-      return
-    }
-    const commands = [...new Set([...history.slice().reverse(), ...COMMANDS])]
+    if (!needle) return []
+    return [...new Set([...history.slice().reverse(), ...COMMANDS])]
       .filter((command) => command.toLowerCase().startsWith(needle))
       .slice(0, 8)
       .map<Suggestion>((command) => ({ value: command, label: command, hint: '命令' }))
-    setSuggestions(commands)
+  }
+
+  const updateSuggestions = (value: string): void => {
+    setSuggestions(buildSuggestions(value))
     setSuggestIndex(0)
   }
 
@@ -215,12 +219,83 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
     void window.trove.copyText(text)
   }
 
-  const pasteClipboard = async (): Promise<void> => {
+  const copySelectionOrAll = (): void => {
+    const selected = window.getSelection()?.toString() ?? ''
+    if (selected.trim()) {
+      void window.trove.copyText(selected)
+      return
+    }
+    copyOutput()
+  }
+
+  const copyInput = (): void => {
+    const inputElement = inputRef.current
+    if (!inputElement) return
+    const start = inputElement.selectionStart ?? 0
+    const end = inputElement.selectionEnd ?? inputElement.value.length
+    void window.trove.copyText(inputElement.value.slice(start, end) || inputElement.value)
+  }
+
+  const pasteAtCursor = async (): Promise<void> => {
     const text = await window.trove.readClipboard()
     if (!text) return
-    setInput((previous) => previous + text.replace(/\r?\n/g, ' '))
-    inputRef.current?.focus()
+    const inputElement = inputRef.current
+    const start = inputElement?.selectionStart ?? input.length
+    const end = inputElement?.selectionEnd ?? input.length
+    const next = `${input.slice(0, start)}${text.replace(/\r?\n/g, ' ')}${input.slice(end)}`
+    setInput(next)
+    setSuggestions([])
+    window.setTimeout(() => {
+      inputRef.current?.focus()
+      const cursor = start + text.length
+      inputRef.current?.setSelectionRange(cursor, cursor)
+    }, 0)
   }
+
+  const selectAllOutput = (): void => {
+    const element = logRef.current
+    if (!element) return
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+  }
+
+  const selectAllInput = (): void => {
+    const inputElement = inputRef.current
+    if (!inputElement) return
+    inputElement.focus()
+    inputElement.select()
+  }
+
+  const menuItems: MenuEntry[] = menu
+    ? menu.area === 'output'
+      ? [
+          { id: 'terminal-copy', label: '复制', shortcut: 'Ctrl+C', onSelect: copySelectionOrAll },
+          {
+            id: 'terminal-paste',
+            label: '粘贴到输入框',
+            shortcut: 'Ctrl+V',
+            onSelect: () => void pasteAtCursor()
+          },
+          { id: 'terminal-select-all', label: '全选输出', onSelect: selectAllOutput },
+          { id: 'terminal-sep', separator: true },
+          { id: 'terminal-clear', label: '清空终端', onSelect: () => setLines([]) }
+        ]
+      : [
+          { id: 'terminal-input-copy', label: '复制', shortcut: 'Ctrl+C', onSelect: copyInput },
+          {
+            id: 'terminal-input-paste',
+            label: '粘贴',
+            shortcut: 'Ctrl+V',
+            onSelect: () => void pasteAtCursor()
+          },
+          { id: 'terminal-input-select-all', label: '全选', onSelect: selectAllInput },
+          { id: 'terminal-input-sep', separator: true },
+          { id: 'terminal-input-clear', label: '清空终端', onSelect: () => setLines([]) }
+        ]
+    : []
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
@@ -237,9 +312,12 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
       void run()
       return
     }
-    if (event.key === 'Tab' && suggestions.length > 0) {
-      event.preventDefault()
-      applySuggestion(suggestions[Math.min(suggestIndex, suggestions.length - 1)])
+    if (event.key === 'Tab') {
+      const candidates = suggestions.length > 0 ? suggestions : buildSuggestions(input)
+      if (candidates.length > 0) {
+        event.preventDefault()
+        applySuggestion(candidates[Math.min(suggestIndex, candidates.length - 1)])
+      }
       return
     }
     if (event.key === 'Escape') {
@@ -301,7 +379,7 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
           </button>
           <button
             className="icon-action"
-            onClick={() => void pasteClipboard()}
+            onClick={() => void pasteAtCursor()}
             aria-label="粘贴到终端"
             data-tip="粘贴"
           >
@@ -320,7 +398,14 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
           </button>
         </div>
       </div>
-      <div className="terminal-log" ref={logRef}>
+      <div
+        className="terminal-log"
+        ref={logRef}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          setMenu({ x: event.clientX, y: event.clientY, area: 'output' })
+        }}
+      >
         {lines.map((line, index) => (
           <div key={index} className={`terminal-line ${line.kind}`}>
             {line.text}
@@ -340,6 +425,10 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
           }}
           onKeyDown={onKeyDown}
           onFocus={() => updateSuggestions(input)}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            setMenu({ x: event.clientX, y: event.clientY, area: 'input' })
+          }}
           onBlur={() => {
             window.setTimeout(() => setSuggestions([]), 120)
           }}
@@ -365,6 +454,15 @@ export function TerminalPanel({ initialCwd, onClose }: TerminalPanelProps) {
           </div>
         ) : null}
       </div>
+
+      {menu ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={menuItems}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
     </section>
   )
 }

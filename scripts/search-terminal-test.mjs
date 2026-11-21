@@ -72,8 +72,22 @@ await page.getByRole('button', { name: '复制终端输出' }).click()
 const copied = await page.evaluate(() => window.trove.readClipboard())
 assert.match(copied, /hello/)
 
+await page.locator('.terminal-log').click({ button: 'right' })
+await page.waitForSelector('.context-menu')
+assert.match(await page.locator('.context-menu').innerText(), /复制/)
+assert.match(await page.locator('.context-menu').innerText(), /粘贴/)
+await page.getByRole('menuitem', { name: /^复制/ }).click()
+
+await input.click({ button: 'right' })
+await page.waitForSelector('.context-menu')
+await page.getByRole('menuitem', { name: /^粘贴/ }).click()
+await page.waitForTimeout(250)
+assert.ok((await input.inputValue()).length > 0)
+await input.fill('')
+
 await page.evaluate(() => window.trove.copyText('Write-Output pasted'))
 await page.getByRole('button', { name: '粘贴到终端' }).click()
+await page.waitForTimeout(250)
 assert.match(await input.inputValue(), /Write-Output pasted/)
 await input.press('Enter')
 await page.waitForFunction(() =>
