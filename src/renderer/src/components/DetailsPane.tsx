@@ -175,8 +175,8 @@ export function DetailsPane({
             <button
               className={`icon-action ${pinned ? 'active' : ''}`}
               onClick={() => onTogglePin(single)}
-              aria-label={pinned ? '取消固定到边栏' : '固定到边栏'}
-              data-tip={pinned ? '取消固定' : '固定到边栏'}
+              aria-label={pinned ? '从快速访问移除' : '添加到快速访问'}
+              data-tip={pinned ? '从快速访问移除' : '添加到快速访问'}
             >
               {pinned ? (
                 <PinOff size={15} strokeWidth={1.7} />

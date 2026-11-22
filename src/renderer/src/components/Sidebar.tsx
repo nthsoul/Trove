@@ -224,8 +224,8 @@ export function Sidebar({
                   <button
                     className="side-unpin"
                     onClick={() => onUnpin(path)}
-                    aria-label={`取消固定 ${basenamePath(path)}`}
-                    data-tip="取消固定"
+                    aria-label={`从快速访问移除 ${basenamePath(path)}`}
+                    data-tip="从快速访问移除"
                   >
                     <PinOff size={13} strokeWidth={1.7} />
                   </button>

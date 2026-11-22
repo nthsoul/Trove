@@ -1197,13 +1197,13 @@ export default function App() {
     (path: string): void => {
       if (!path) return
       if (settings.pinnedFolders.some((item) => samePath(item, path))) {
-        showToast('这个项目已经固定')
+        showToast('这个项目已经在快速访问中')
         return
       }
       const next = [...settings.pinnedFolders, path]
       setSettings((previous) => ({ ...previous, pinnedFolders: next }))
       void window.trove.updateSettings({ pinnedFolders: next })
-      showToast('已固定到边栏')
+      showToast('已添加到快速访问')
     },
     [settings.pinnedFolders, showToast]
   )
@@ -1578,7 +1578,7 @@ export default function App() {
     if (menuSingle) {
       contextItems.push({
         id: 'pin',
-        label: menuPinned ? '取消固定到边栏' : '固定到边栏',
+        label: menuPinned ? '从快速访问移除' : '添加到快速访问',
         icon: menuPinned ? PinOff : Pin,
         onSelect: () => togglePinned(menuSingle.path)
       })

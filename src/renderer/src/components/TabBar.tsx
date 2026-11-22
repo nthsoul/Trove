@@ -343,7 +343,7 @@ export function TabBar({
 
             {pinnedFolders.length > 0 ? (
               <div className="quick-section">
-                <div className="quick-section-title">已固定</div>
+                <div className="quick-section-title">快速访问</div>
                 {quickRows(
                   pinnedFolders.map((path) => {
                     const isFile = pinnedKinds[path.toLowerCase()] === false
