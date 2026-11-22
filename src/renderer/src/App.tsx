@@ -1245,7 +1245,7 @@ export default function App() {
         : [...settings.pinnedFolders, path]
       setSettings((previous) => ({ ...previous, pinnedFolders: next }))
       void window.trove.updateSettings({ pinnedFolders: next })
-      showToast(exists ? '已取消固定' : '已固定到边栏')
+      showToast(exists ? '已从快速访问移除' : '已添加到快速访问')
     },
     [settings.pinnedFolders, showToast]
   )
