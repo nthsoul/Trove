@@ -52,7 +52,7 @@ const api: TroveApi = {
     ipcRenderer.invoke('fs:open-folder-with', path, openerId) as Promise<OperationResult>,
   showNativeContextMenu: (paths) =>
     ipcRenderer.invoke('shell:native-context-menu', paths) as Promise<OperationResult>,
-  revealPath: (path) => ipcRenderer.invoke('fs:reveal', path) as Promise<void>,
+  revealPath: (path) => ipcRenderer.invoke('fs:reveal', path) as Promise<OperationResult>,
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url) as Promise<void>,
   trashPaths: (paths) => ipcRenderer.invoke('fs:trash', paths) as Promise<OperationResult>,
   deletePaths: (paths) => ipcRenderer.invoke('fs:delete', paths) as Promise<OperationResult>,
@@ -95,8 +95,8 @@ const api: TroveApi = {
   disposeTerminal: (id) => ipcRenderer.send('terminal:dispose', id),
   onTerminalData: (callback) => subscribe<TerminalDataEvent>('terminal:data', callback),
   onTerminalExit: (callback) => subscribe<TerminalExitEvent>('terminal:exit', callback),
-  scanDiskUsage: (path) =>
-    ipcRenderer.invoke('tools:disk-usage', path) as Promise<DiskUsageResult>,
+  scanDiskUsage: (path, forceLive) =>
+    ipcRenderer.invoke('tools:disk-usage', path, forceLive) as Promise<DiskUsageResult>,
   updateSettings: (patch: Partial<AppSettings>) =>
     ipcRenderer.invoke('app:settings:update', patch) as Promise<AppSettings>,
   refreshDrives: () => ipcRenderer.invoke('app:drives:refresh') as Promise<DriveInfo[]>,

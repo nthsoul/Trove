@@ -280,8 +280,18 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('fs:reveal', async (_event, target: string) => {
-    if (typeof target !== 'string') return
-    shell.showItemInFolder(target)
+    if (typeof target !== 'string' || !target) {
+      return { ok: false, error: '路径无效。' }
+    }
+    if (!existsSync(target)) {
+      return { ok: false, error: '项目已不存在，无法在资源管理器中显示。' }
+    }
+    try {
+      shell.showItemInFolder(target)
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: friendlyFsError(error, target).message }
+    }
   })
 
   ipcMain.handle('fs:open-folder-with', async (_event, target: string, openerId: string) => {
@@ -386,11 +396,11 @@ function registerIpc(): void {
     return clipboard.readText()
   })
 
-  ipcMain.handle('tools:disk-usage', async (_event, target: string) => {
+  ipcMain.handle('tools:disk-usage', async (_event, target: string, forceLive?: boolean) => {
     if (typeof target !== 'string' || !target) {
       throw new Error('路径无效。')
     }
-    return scanDiskUsage(target)
+    return scanDiskUsage(target, Boolean(forceLive))
   })
 
   ipcMain.handle('fs:copy-entries', async (event, paths: string[], destination: string, policy: ConflictPolicy | undefined, id: string) => {
@@ -414,7 +424,9 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('fs:undo-operation', async (_event, record: FileUndo) => {
-    return undoFileOperation(record)
+    const result = await undoFileOperation(record)
+    if (result.ok) invalidateIndexes()
+    return result
   })
 
   ipcMain.handle('fs:create-file', async (_event, request: MakeFolderRequest) => {

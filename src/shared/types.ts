@@ -249,7 +249,7 @@ export interface TroveApi {
   openPath(path: string): Promise<OperationResult>
   openFolderWith(path: string, openerId: string): Promise<OperationResult>
   showNativeContextMenu(paths: string[]): Promise<OperationResult>
-  revealPath(path: string): Promise<void>
+  revealPath(path: string): Promise<OperationResult>
   openExternal(url: string): Promise<void>
   trashPaths(paths: string[]): Promise<OperationResult>
   deletePaths(paths: string[]): Promise<OperationResult>
@@ -293,7 +293,7 @@ export interface TroveApi {
   disposeTerminal(id: string): void
   onTerminalData(callback: (event: TerminalDataEvent) => void): () => void
   onTerminalExit(callback: (event: TerminalExitEvent) => void): () => void
-  scanDiskUsage(path: string): Promise<DiskUsageResult>
+  scanDiskUsage(path: string, forceLive?: boolean): Promise<DiskUsageResult>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
   refreshDrives(): Promise<DriveInfo[]>
   setPinned(pinned: boolean): Promise<WindowStateInfo>

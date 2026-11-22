@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ExternalLink, FolderOpen, HardDrive, X } from 'lucide-react'
 import type { DiskUsageNode, DiskUsageResult } from '../../../shared/types'
 import { dirnamePath, formatBytes } from '../lib/format'
@@ -6,13 +6,19 @@ import { ContextMenu, type MenuEntry } from './ContextMenu'
 
 interface UsagePanelProps {
   rootPath: string
+  refreshToken: number
   onOpenLocation: (path: string) => void
   onClose: () => void
 }
 
 const BAR_COLORS = ['#2f6b58', '#7d8f6a', '#b08d57', '#8c6f5a', '#5f7f8f', '#9b6b6b']
 
-export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProps) {
+export function UsagePanel({
+  rootPath,
+  refreshToken,
+  onOpenLocation,
+  onClose
+}: UsagePanelProps) {
   const [result, setResult] = useState<DiskUsageResult | null>(null)
   const [node, setNode] = useState<DiskUsageNode | null>(null)
   const [stack, setStack] = useState<
@@ -25,19 +31,42 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
   const [menu, setMenu] = useState<{ x: number; y: number; child: DiskUsageNode } | null>(
     null
   )
+  const nodeRef = useRef<DiskUsageNode | null>(null)
+  const seenRefreshToken = useRef(refreshToken)
+
+  useEffect(() => {
+    nodeRef.current = node
+  }, [node])
+
+  const refreshCurrent = useCallback(async (): Promise<void> => {
+    const target = nodeRef.current?.path ?? rootPath
+    setDrilling(true)
+    setError(null)
+    try {
+      const next = await window.trove.scanDiskUsage(target, true)
+      setResult(next)
+      setNode(next.root)
+    } catch (reason) {
+      setError((reason as Error).message)
+    } finally {
+      setDrilling(false)
+    }
+  }, [rootPath])
 
   useEffect(() => {
     let alive = true
     setLoading(true)
     setDrillDirection('forward')
     setError(null)
+    setNode(null)
+    setStack([])
+    nodeRef.current = null
     void window.trove
-      .scanDiskUsage(rootPath)
+      .scanDiskUsage(rootPath, true)
       .then((next) => {
         if (!alive) return
         setResult(next)
         setNode(next.root)
-        setStack([])
       })
       .catch((reason: Error) => {
         if (alive) setError(reason.message)
@@ -49,6 +78,20 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
       alive = false
     }
   }, [rootPath])
+
+  useEffect(() => {
+    if (refreshToken === seenRefreshToken.current) return
+    seenRefreshToken.current = refreshToken
+    void refreshCurrent()
+  }, [refreshToken, refreshCurrent])
+
+  useEffect(() => {
+    const onFocus = (): void => {
+      void refreshCurrent()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [refreshCurrent])
 
   const drill = (child: DiskUsageNode): void => {
     if (!child.isDirectory || !result || !node || drilling) return
@@ -99,8 +142,15 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
           label: '在资源管理器中显示',
           icon: ExternalLink,
           onSelect: () => {
-            void window.trove.revealPath(menu.child.path)
+            const target = menu.child.path
             setMenu(null)
+            void window.trove.revealPath(target).then((reveal) => {
+              if (!reveal.ok) {
+                const parent = dirnamePath(target)
+                if (parent) void window.trove.openPath(parent)
+                setError(reveal.error ?? '无法在资源管理器中显示该项目。')
+              }
+            })
           }
         }
       ]

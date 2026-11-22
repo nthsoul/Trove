@@ -271,8 +271,8 @@ export function SettingsPanel({
           <li>
             <Check size={12} strokeWidth={2.2} />
             <span>
-              <strong>占用分析打开即用</strong>
-              复用后台索引，支持无限层级下钻；比传统工具少一次完整扫描，文件夹占用一眼看清。
+              <strong>占用分析实时刷新</strong>
+              支持无限层级下钻；文件增删后会重新读取当前目录，不再显示旧结果。
             </span>
           </li>
           <li>

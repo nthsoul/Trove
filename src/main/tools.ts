@@ -5,8 +5,11 @@ import { getIndexedUsage } from './index-service'
 
 const MAX_USAGE_NODES = 60000
 
-export async function scanDiskUsage(rootPath: string): Promise<DiskUsageResult> {
-  const indexed = getIndexedUsage(rootPath)
+export async function scanDiskUsage(
+  rootPath: string,
+  forceLive = false
+): Promise<DiskUsageResult> {
+  const indexed = forceLive ? null : getIndexedUsage(rootPath)
   if (indexed) return indexed
   let totalFiles = 0
   let totalFolders = 0
