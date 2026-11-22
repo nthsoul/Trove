@@ -13,7 +13,9 @@ const BAR_COLORS = ['#2f6b58', '#7d8f6a', '#b08d57', '#8c6f5a', '#5f7f8f', '#9b6
 export function UsagePanel({ rootPath, onClose }: UsagePanelProps) {
   const [result, setResult] = useState<DiskUsageResult | null>(null)
   const [node, setNode] = useState<DiskUsageNode | null>(null)
-  const [stack, setStack] = useState<DiskUsageNode[]>([])
+  const [stack, setStack] = useState<
+    Array<{ node: DiskUsageNode; result: DiskUsageResult }>
+  >([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -41,15 +43,31 @@ export function UsagePanel({ rootPath, onClose }: UsagePanelProps) {
   }, [rootPath])
 
   const drill = (child: DiskUsageNode): void => {
-    if (!child.isDirectory || !child.children) return
-    setStack((previous) => [...previous, node ?? child])
-    setNode(child)
+    if (!child.isDirectory || !result || !node) return
+    setStack((previous) => [...previous, { node, result }])
+    setLoading(true)
+    setError(null)
+    void window.trove
+      .scanDiskUsage(child.path)
+      .then((next) => {
+        setResult(next)
+        setNode(next.root)
+      })
+      .catch((reason: Error) => {
+        setError(reason.message)
+      })
+      .finally(() => {
+        setLoading(false)
+      })
   }
+
   const back = (): void => {
     if (stack.length === 0) return
     const previous = stack[stack.length - 1]
     setStack((items) => items.slice(0, -1))
-    setNode(previous)
+    setResult(previous.result)
+    setNode(previous.node)
+    setError(null)
   }
 
   const total = node?.size ?? result?.totalBytes ?? 0
@@ -111,7 +129,7 @@ export function UsagePanel({ rootPath, onClose }: UsagePanelProps) {
                     key={child.path}
                     className={`usage-row ${child.isDirectory ? 'is-dir' : ''}`}
                     onClick={() => drill(child)}
-                    disabled={!child.isDirectory || !child.children}
+                    disabled={!child.isDirectory}
                     title={child.path}
                   >
                     <span

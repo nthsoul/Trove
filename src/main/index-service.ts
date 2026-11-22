@@ -217,11 +217,13 @@ export function getIndexedUsage(rootPath: string): DiskUsageResult | null {
   const nodes = new Map<string, DiskUsageNode>([[normalized, rootNode]])
   let totalFiles = 0
   let totalFolders = 0
+  let matchedEntries = 0
 
   for (const entry of selected.entries) {
     if (!entry.path.toLowerCase().startsWith(lower)) continue
     const rel = relative(normalized, entry.path)
     if (!rel || rel.startsWith('..')) continue
+    matchedEntries += 1
     const parts = rel.split(/[\\/]/).filter(Boolean)
     if (entry.isDirectory) totalFolders += 1
     else totalFiles += 1
@@ -255,6 +257,7 @@ export function getIndexedUsage(rootPath: string): DiskUsageResult | null {
 
   rootNode.children?.sort((a, b) => b.size - a.size)
   for (const node of nodes.values()) node.children?.sort((a, b) => b.size - a.size)
+  if (matchedEntries === 0 && selected.scanning) return null
   return {
     root: rootNode,
     totalBytes: rootNode.size || (selected.dirBytes.get(normalized) ?? 0),
