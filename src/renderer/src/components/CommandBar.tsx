@@ -353,13 +353,13 @@ export function CommandBar({
       </button>
 
       <button
-        className={`nav-button ${splitOpen ? 'active-soft' : ''}`}
-        onClick={onToggleSplit}
-        data-tip={splitOpen ? '关闭双栏分屏' : '双栏分屏'}
-        aria-label={splitOpen ? '关闭双栏分屏' : '打开双栏分屏'}
-        aria-pressed={splitOpen}
+        className={`nav-button ${terminalOpen ? 'active-soft' : ''}`}
+        onClick={onToggleTerminal}
+        data-tip={terminalOpen ? '关闭终端面板' : '终端面板'}
+        aria-label={terminalOpen ? '关闭终端面板' : '打开终端面板'}
+        aria-pressed={terminalOpen}
       >
-        <Columns2 size={16} strokeWidth={1.7} />
+        <SquareTerminal size={16} strokeWidth={1.7} />
       </button>
 
       <button
@@ -372,13 +372,13 @@ export function CommandBar({
       </button>
 
       <button
-        className={`nav-button ${terminalOpen ? 'active-soft' : ''}`}
-        onClick={onToggleTerminal}
-        data-tip={terminalOpen ? '关闭终端面板' : '终端面板'}
-        aria-label={terminalOpen ? '关闭终端面板' : '打开终端面板'}
-        aria-pressed={terminalOpen}
+        className={`nav-button ${splitOpen ? 'active-soft' : ''}`}
+        onClick={onToggleSplit}
+        data-tip={splitOpen ? '关闭双栏分屏' : '双栏分屏'}
+        aria-label={splitOpen ? '关闭双栏分屏' : '打开双栏分屏'}
+        aria-pressed={splitOpen}
       >
-        <SquareTerminal size={16} strokeWidth={1.7} />
+        <Columns2 size={16} strokeWidth={1.7} />
       </button>
 
       <button
