@@ -4587,3 +4587,186 @@ button:not(:disabled) {
     transform: scale(0.8);
   }
 }
+
+/* ── Glass + motion refinement ─────────────────────────────── */
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* Floating surfaces share one translucent treatment; the palette stays the same. */
+.dialog,
+.quick-panel,
+.context-menu,
+.usage-panel,
+.op-panel {
+  border-color: color-mix(in srgb, var(--line) 78%, transparent);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  box-shadow:
+    0 24px 64px color-mix(in srgb, #141915 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 34%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.24);
+  backdrop-filter: blur(22px) saturate(1.24);
+}
+
+.context-menu,
+.quick-panel {
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+
+.dialog {
+  animation: glass-dialog-in 220ms var(--ease-out);
+}
+
+.quick-panel {
+  transform-origin: top right;
+  animation: glass-panel-in 180ms var(--ease-out);
+}
+
+.context-menu {
+  transform-origin: top left;
+  animation: glass-menu-in 140ms var(--ease-out);
+}
+
+.usage-panel {
+  animation: glass-panel-in 220ms var(--ease-out);
+}
+
+.op-panel {
+  animation: glass-panel-in 190ms var(--ease-out);
+}
+
+.modal-layer {
+  animation: fade-in 150ms var(--ease-out);
+  -webkit-backdrop-filter: blur(9px) saturate(0.92);
+  backdrop-filter: blur(9px) saturate(0.92);
+}
+
+.usage-overlay {
+  animation: fade-in 150ms var(--ease-out);
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+}
+
+@keyframes glass-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes glass-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes glass-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Snappier press feedback, with the stronger UI curve from the motion guide. */
+.nav-button,
+.icon-action,
+.view-button,
+.btn,
+.tab-close,
+.dialog-close,
+.tab-new,
+.search-scope,
+.menu-item,
+.quick-link,
+.drive-row,
+.disk-threshold-step {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 160ms var(--ease-out);
+}
+
+.tab.active::before {
+  animation: tab-indicator 180ms var(--ease-out);
+}
+
+.file-row {
+  transition:
+    background-color 110ms ease,
+    box-shadow 110ms ease,
+    transform 160ms var(--ease-out);
+}
+
+/* Only lift on devices with a real hover pointer. */
+@media (hover: none), (pointer: coarse) {
+  .btn:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Keep the chrome responsive for users who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .quick-panel,
+  .context-menu,
+  .usage-panel,
+  .op-panel,
+  .modal-layer,
+  .usage-overlay,
+  .toast {
+    animation: none !important;
+  }
+
+  .btn:hover:not(:disabled),
+  .btn:active:not(:disabled),
+  .nav-button:active:not(:disabled),
+  .icon-action:active:not(:disabled),
+  .view-button:active:not(:disabled),
+  .tab-close:active:not(:disabled),
+  .dialog-close:active:not(:disabled),
+  .tab-new:active:not(:disabled),
+  .search-scope:active:not(:disabled),
+  .menu-item:active:not(:disabled),
+  .disk-threshold-step:active:not(:disabled) {
+    transform: none !important;
+  }
+}
+
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  .dialog,
+  .quick-panel,
+  .context-menu,
+  .usage-panel,
+  .op-panel {
+    background: var(--surface);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dialog,
+  .quick-panel,
+  .context-menu,
+  .usage-panel,
+  .op-panel {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
