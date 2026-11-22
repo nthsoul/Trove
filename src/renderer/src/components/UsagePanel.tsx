@@ -1,24 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ExternalLink, FolderOpen, HardDrive, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ChevronLeft, ExternalLink, FolderOpen, HardDrive, RefreshCw, X } from 'lucide-react'
 import type { DiskUsageNode, DiskUsageResult } from '../../../shared/types'
 import { dirnamePath, formatBytes } from '../lib/format'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 
 interface UsagePanelProps {
   rootPath: string
-  refreshToken: number
   onOpenLocation: (path: string) => void
   onClose: () => void
 }
 
 const BAR_COLORS = ['#2f6b58', '#7d8f6a', '#b08d57', '#8c6f5a', '#5f7f8f', '#9b6b6b']
 
-export function UsagePanel({
-  rootPath,
-  refreshToken,
-  onOpenLocation,
-  onClose
-}: UsagePanelProps) {
+export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProps) {
   const [result, setResult] = useState<DiskUsageResult | null>(null)
   const [node, setNode] = useState<DiskUsageNode | null>(null)
   const [stack, setStack] = useState<
@@ -31,15 +25,9 @@ export function UsagePanel({
   const [menu, setMenu] = useState<{ x: number; y: number; child: DiskUsageNode } | null>(
     null
   )
-  const nodeRef = useRef<DiskUsageNode | null>(null)
-  const seenRefreshToken = useRef(refreshToken)
 
-  useEffect(() => {
-    nodeRef.current = node
-  }, [node])
-
-  const refreshCurrent = useCallback(async (): Promise<void> => {
-    const target = nodeRef.current?.path ?? rootPath
+  const refreshCurrent = async (): Promise<void> => {
+    const target = node?.path ?? rootPath
     setDrilling(true)
     setError(null)
     try {
@@ -51,7 +39,7 @@ export function UsagePanel({
     } finally {
       setDrilling(false)
     }
-  }, [rootPath])
+  }
 
   useEffect(() => {
     let alive = true
@@ -60,9 +48,8 @@ export function UsagePanel({
     setError(null)
     setNode(null)
     setStack([])
-    nodeRef.current = null
     void window.trove
-      .scanDiskUsage(rootPath, true)
+      .scanDiskUsage(rootPath)
       .then((next) => {
         if (!alive) return
         setResult(next)
@@ -78,20 +65,6 @@ export function UsagePanel({
       alive = false
     }
   }, [rootPath])
-
-  useEffect(() => {
-    if (refreshToken === seenRefreshToken.current) return
-    seenRefreshToken.current = refreshToken
-    void refreshCurrent()
-  }, [refreshToken, refreshCurrent])
-
-  useEffect(() => {
-    const onFocus = (): void => {
-      void refreshCurrent()
-    }
-    window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
-  }, [refreshCurrent])
 
   const drill = (child: DiskUsageNode): void => {
     if (!child.isDirectory || !result || !node || drilling) return
@@ -180,6 +153,15 @@ export function UsagePanel({
                 <span className="mini-spinner" aria-hidden="true" />
               </span>
             ) : null}
+            <button
+              className="icon-action"
+              onClick={() => void refreshCurrent()}
+              disabled={loading || drilling}
+              aria-label="刷新"
+              data-tip="刷新"
+            >
+              <RefreshCw size={14} strokeWidth={1.8} />
+            </button>
             <button
               className="icon-action"
               onClick={back}

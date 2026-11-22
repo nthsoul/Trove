@@ -204,7 +204,6 @@ export default function App() {
   const [pinnedTabIds, setPinnedTabIds] = useState<Set<string>>(() => new Set())
   const terminalOpen = terminalTabs.has(activeTabId)
   const [usageOpen, setUsageOpen] = useState(false)
-  const [usageRefresh, setUsageRefresh] = useState(0)
   const [recursiveResults, setRecursiveResults] = useState<FsEntry[] | null>(null)
   const [recursiveResultTab, setRecursiveResultTab] = useState<string | null>(null)
   const [recursiveSearching, setRecursiveSearching] = useState(false)
@@ -334,7 +333,6 @@ export default function App() {
         ].slice(0, 10)
         recentRef.current = recent
         void window.trove.updateSettings({ lastPath: result.path, recentFolders: recent })
-        setUsageRefresh((previous) => previous + 1)
       } catch (loadError) {
         if (sequenceRef.current.get(tabId) !== sequence) return
         setTabs((previous) =>
@@ -2117,7 +2115,6 @@ export default function App() {
       {usageOpen ? (
         <UsagePanel
           rootPath={displayPath}
-          refreshToken={usageRefresh}
           onOpenLocation={(path) => {
             setUsageOpen(false)
             navigate(path)

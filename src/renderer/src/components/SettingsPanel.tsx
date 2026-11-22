@@ -271,8 +271,8 @@ export function SettingsPanel({
           <li>
             <Check size={12} strokeWidth={2.2} />
             <span>
-              <strong>占用分析实时刷新</strong>
-              支持无限层级下钻；文件增删后会重新读取当前目录，不再显示旧结果。
+              <strong>占用分析一键刷新</strong>
+              启动后后台预扫描，打开分析先显示已有结果；需要时点刷新按钮重新读取。
             </span>
           </li>
           <li>

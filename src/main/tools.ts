@@ -4,13 +4,26 @@ import type { DiskUsageNode, DiskUsageResult } from '../shared/types'
 import { getIndexedUsage } from './index-service'
 
 const MAX_USAGE_NODES = 60000
+const usageSnapshots = new Map<string, DiskUsageResult>()
+
+function usageKey(rootPath: string): string {
+  return rootPath.replace(/[\\/]+$/, '').toLowerCase()
+}
 
 export async function scanDiskUsage(
   rootPath: string,
   forceLive = false
 ): Promise<DiskUsageResult> {
-  const indexed = forceLive ? null : getIndexedUsage(rootPath)
-  if (indexed) return indexed
+  const key = usageKey(rootPath)
+  if (!forceLive) {
+    const indexed = getIndexedUsage(rootPath)
+    if (indexed) {
+      usageSnapshots.set(key, indexed)
+      return indexed
+    }
+    const cached = usageSnapshots.get(key)
+    if (cached) return cached
+  }
   let totalFiles = 0
   let totalFolders = 0
   let visited = 0
@@ -75,11 +88,13 @@ export async function scanDiskUsage(
   }
 
   const root = await visit(rootPath, basename(rootPath) || rootPath, 0)
-  return {
+  const result = {
     root,
     totalBytes: root.size,
     totalFiles,
     totalFolders,
     truncated
   }
+  usageSnapshots.set(key, result)
+  return result
 }
