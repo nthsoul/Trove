@@ -14,7 +14,7 @@ export function RenameDialog({ entry, onCancel, onSubmit }: RenameDialogProps) {
   const baseName = entry.isDirectory
     ? entry.name
     : entry.name.slice(0, entry.name.length - entry.ext.length) || entry.name
-  const [name, setName] = useState(baseName)
+  const [name, setName] = useState(entry.name)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -58,7 +58,7 @@ export function RenameDialog({ entry, onCancel, onSubmit }: RenameDialogProps) {
     >
       <div className="rename-preview">
         <span className="rename-icon">
-          {entry.isDirectory ? <FolderGlyph size={34} /> : <FileIcon entry={entry} large />}
+          {entry.isDirectory ? <FolderGlyph size={22} /> : <FileIcon entry={entry} />}
         </span>
         <span className="rename-original">{entry.name}</span>
       </div>

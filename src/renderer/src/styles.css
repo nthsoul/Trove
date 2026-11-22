@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --canvas: #f7f6f2;
   --surface: #fcfbf7;
   --sidebar: #efeee8;
@@ -2592,6 +2592,7 @@ html[data-theme='dark'] .file-fallback[data-tone='deck'] {
   height: 24px;
   flex: 0 0 24px;
   place-items: center;
+  overflow: hidden;
 }
 
 .rename-original {

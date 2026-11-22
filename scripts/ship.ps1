@@ -60,12 +60,7 @@ try {
   Get-Process Trove,electron -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Seconds 1
 
-  $desktop = [Environment]::GetFolderPath('Desktop')
-  if ($desktop) {
-    $desktopInstaller = Join-Path $desktop ([IO.Path]::GetFileName($InstallerPath))
-    Copy-Item -LiteralPath $InstallerPath -Destination $desktopInstaller -Force
-    Write-Host "==> Latest installer: $desktopInstaller"
-  }
+  Write-Host "==> Installer: $InstallerPath"
 
   $staged = Join-Path $normalTemp ('Trove-Setup-' + [IO.Path]::GetFileName($InstallerPath))
   Copy-Item -LiteralPath $InstallerPath -Destination $staged -Force

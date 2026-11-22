@@ -67,7 +67,7 @@ Windows 11 的紧凑新右键菜单没有向第三方窗口提供嵌入 API，�
 
 ## 安装程序（推荐）
 
-已生成 **`dist/Trove-Setup-1.5.8-x64.exe`**（Windows x64，当前用户安装，无需管理员）。运行一次 `npm run ship` 后，桌面也会保留一份同版本安装包，方便直接双击。
+已生成 **`dist/Trove-Setup-1.5.9-x64.exe`**（Windows x64，当前用户安装，无需管理员）。安装包只保存在项目的 `dist` 目录，桌面上只保留 Trove 快捷方式。
 
 1. 双击安装程序。
 2. 安装完成后桌面和开始菜单会出现 Trove。
@@ -83,7 +83,7 @@ npm run ship
 
 ## 便携版
 
-已生成 **`dist/Trove-1.5.8-win64.zip`**（Windows x64，无需安装）。
+已生成 **`dist/Trove-1.5.9-win64.zip`**（Windows x64，无需安装）。
 
 1. 将 zip 解压到任意普通文件夹（桌面、下载目录等）。
 2. 双击解压后的 `Trove.exe`。
