@@ -1815,6 +1815,7 @@ export default function App() {
         onOpenNewTab={openNewTab}
         onDuplicate={duplicateTab}
         onCloseOthers={closeOtherTabs}
+        onTogglePin={togglePinned}
       />
 
       <div className={`workspace ${splitOpen ? 'with-split' : ''}`} ref={workspaceRef}>

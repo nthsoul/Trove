@@ -4756,3 +4756,52 @@ button:not(:disabled) {
   }
 }
 
+
+.usage-content {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.usage-content.forward {
+  animation: usage-enter-forward 190ms var(--ease-out);
+}
+
+.usage-content.back {
+  animation: usage-enter-back 190ms var(--ease-out);
+}
+
+@keyframes usage-enter-forward {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes usage-enter-back {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.usage-panel.is-drilling .usage-row {
+  pointer-events: none;
+}
+
+.usage-drilling {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  color: var(--accent);
+}

@@ -19,6 +19,8 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
     Array<{ node: DiskUsageNode; result: DiskUsageResult }>
   >([])
   const [loading, setLoading] = useState(true)
+  const [drilling, setDrilling] = useState(false)
+  const [drillDirection, setDrillDirection] = useState<'forward' | 'back'>('forward')
   const [error, setError] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; child: DiskUsageNode } | null>(
     null
@@ -27,6 +29,7 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
   useEffect(() => {
     let alive = true
     setLoading(true)
+    setDrillDirection('forward')
     setError(null)
     void window.trove
       .scanDiskUsage(rootPath)
@@ -48,9 +51,10 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
   }, [rootPath])
 
   const drill = (child: DiskUsageNode): void => {
-    if (!child.isDirectory || !result || !node) return
+    if (!child.isDirectory || !result || !node || drilling) return
     setStack((previous) => [...previous, { node, result }])
-    setLoading(true)
+    setDrillDirection('forward')
+    setDrilling(true)
     setError(null)
     void window.trove
       .scanDiskUsage(child.path)
@@ -62,16 +66,17 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
         setError(reason.message)
       })
       .finally(() => {
-        setLoading(false)
+        setDrilling(false)
       })
   }
 
   const back = (): void => {
-    if (stack.length === 0) return
+    if (stack.length === 0 || drilling) return
     const previous = stack[stack.length - 1]
     setStack((items) => items.slice(0, -1))
     setResult(previous.result)
     setNode(previous.node)
+    setDrillDirection('back')
     setError(null)
   }
 
@@ -103,7 +108,10 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
 
   return (
     <div className="usage-overlay" onClick={onClose}>
-      <div className="usage-panel" onClick={(event) => event.stopPropagation()}>
+      <div
+        className={`usage-panel ${drilling ? 'is-drilling' : ''}`}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="usage-head">
           <div className="usage-heading">
             <span className="usage-icon">
@@ -117,6 +125,11 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
             </div>
           </div>
           <div className="usage-actions">
+            {drilling ? (
+              <span className="usage-drilling" aria-label="正在读取">
+                <span className="mini-spinner" aria-hidden="true" />
+              </span>
+            ) : null}
             <button
               className="icon-action"
               onClick={back}
@@ -135,7 +148,10 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
         {loading ? <div className="usage-state">正在扫描…大文件夹可能需要几秒</div> : null}
         {error ? <div className="usage-state error">{error}</div> : null}
         {!loading && !error && node ? (
-          <>
+          <div
+            className={`usage-content ${drillDirection}`}
+            key={node.path}
+          >
             <div className="usage-summary">
               <div>
                 <span className="usage-number">{formatBytes(total)}</span>
@@ -187,7 +203,7 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
                 )
               })}
             </div>
-          </>
+          </div>
         ) : null}
       </div>
 

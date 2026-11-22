@@ -6,6 +6,8 @@ import {
   File,
   Folder,
   HardDrive,
+  Pin,
+  PinOff,
   Plus,
   Star,
   X
@@ -41,6 +43,7 @@ interface TabBarProps {
   onOpenNewTab: (path: string) => void
   onDuplicate: (id: string) => void
   onCloseOthers: (id: string) => void
+  onTogglePin: (path: string) => void
 }
 
 interface TabMenuState {
@@ -65,7 +68,8 @@ export function TabBar({
   onOpenPinned,
   onOpenNewTab,
   onDuplicate,
-  onCloseOthers
+  onCloseOthers,
+  onTogglePin
 }: TabBarProps) {
   const [menu, setMenu] = useState<TabMenuState | null>(null)
   const [quickOpen, setQuickOpen] = useState(false)
@@ -93,6 +97,9 @@ export function TabBar({
   }, [quickOpen])
 
   const menuTab = menu ? tabs.find((tab) => tab.id === menu.tabId) : null
+  const menuTabPinned = Boolean(
+    menuTab && pinnedFolders.some((path) => samePath(path, menuTab.path))
+  )
   const menuItems: MenuEntry[] = []
   if (menuTab) {
     menuItems.push(
@@ -108,6 +115,13 @@ export function TabBar({
         label: '复制标签页',
         icon: Copy,
         onSelect: () => onDuplicate(menuTab.id)
+      },
+      { separator: true },
+      {
+        id: 'pin-tab',
+        label: menuTabPinned ? '从已固定移除' : '添加到已固定',
+        icon: menuTabPinned ? PinOff : Pin,
+        onSelect: () => onTogglePin(menuTab.path)
       },
       { separator: true },
       {
