@@ -339,20 +339,6 @@ export function CommandBar({
       </div>
 
       <button
-        className={`nav-button ${showHidden ? 'active-soft' : ''}`}
-        onClick={onToggleHidden}
-        data-tip={showHidden ? '隐藏隐藏文件  Ctrl+H' : '显示隐藏文件  Ctrl+H'}
-        aria-label={showHidden ? '隐藏隐藏文件' : '显示隐藏文件'}
-        aria-pressed={showHidden}
-      >
-        {showHidden ? (
-          <Eye size={16} strokeWidth={1.7} />
-        ) : (
-          <EyeOff size={16} strokeWidth={1.7} />
-        )}
-      </button>
-
-      <button
         className={`nav-button ${terminalOpen ? 'active-soft' : ''}`}
         onClick={onToggleTerminal}
         data-tip={terminalOpen ? '关闭终端面板' : '终端面板'}
@@ -369,6 +355,20 @@ export function CommandBar({
         aria-label="磁盘占用分析"
       >
         <PieChart size={16} strokeWidth={1.7} />
+      </button>
+
+      <button
+        className={`nav-button ${showHidden ? 'active-soft' : ''}`}
+        onClick={onToggleHidden}
+        data-tip={showHidden ? '隐藏隐藏文件  Ctrl+H' : '显示隐藏文件  Ctrl+H'}
+        aria-label={showHidden ? '隐藏隐藏文件' : '显示隐藏文件'}
+        aria-pressed={showHidden}
+      >
+        {showHidden ? (
+          <Eye size={16} strokeWidth={1.7} />
+        ) : (
+          <EyeOff size={16} strokeWidth={1.7} />
+        )}
       </button>
 
       <button

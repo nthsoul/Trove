@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --canvas: #f7f6f2;
   --surface: #fcfbf7;
   --sidebar: #efeee8;
@@ -4411,12 +4411,6 @@ button:not(:disabled) {
 :where(button, a, input, select, textarea):focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 72%, transparent);
   outline-offset: 2px;
-}
-
-.rows-scroll:focus-visible,
-.grid-scroll:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 58%, transparent);
-  outline-offset: -2px;
 }
 
 .nav-button,
