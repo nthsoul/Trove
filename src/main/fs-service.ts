@@ -44,12 +44,27 @@ const THUMBNAIL_EXTENSIONS = new Set([
 export function friendlyFsError(error: unknown, target: string): Error {
   const code = (error as NodeJS.ErrnoException | undefined)?.code
   const label = basename(target) || target
+  const driveRoot = isRootPath(target)
   switch (code) {
     case 'ENOENT':
-      return new Error(`找不到“${label}”。它可能已被移动或删除。`)
+      return new Error(
+        driveRoot
+          ? `找不到“${label}”盘。它可能已断开或盘符发生了变化。`
+          : `找不到“${label}”。它可能已被移动或删除。`
+      )
     case 'EACCES':
     case 'EPERM':
-      return new Error(`没有权限访问“${label}”。`)
+      return new Error(
+        driveRoot
+          ? `没有权限访问“${label}”。请确认 BitLocker 已解锁，或尝试以管理员身份运行 Trove。`
+          : `没有权限访问“${label}”。`
+      )
+    case 'EIO':
+    case 'ENODEV':
+    case 'ENXIO':
+      return new Error(
+        `“${label}”暂时不可用。可能是光驱没有介质、BitLocker 未解锁，或网络驱动器已断开。`
+      )
     case 'ENOTDIR':
       return new Error(`“${label}”不是文件夹。`)
     case 'EBUSY':

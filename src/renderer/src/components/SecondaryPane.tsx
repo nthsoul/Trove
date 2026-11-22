@@ -405,6 +405,7 @@ export function SecondaryPane({
             )
           }
           onRetry={() => void load(path)}
+          onOpenPath={(target) => void window.trove.openPath(target)}
           onGoHome={() => undefined}
           onGoUp={goUp}
           onClearSearch={() => {

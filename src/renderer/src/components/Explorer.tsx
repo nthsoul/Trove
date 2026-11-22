@@ -106,6 +106,7 @@ interface ExplorerProps {
   onRequestSize: (path: string) => void
   onSort: (key: SortState['key']) => void
   onRetry: () => void
+  onOpenPath: (path: string) => void
   onGoHome: () => void
   onGoUp: () => void
   onClearSearch: () => void
@@ -417,6 +418,7 @@ export function Explorer(props: ExplorerProps) {
     onRequestSize,
     onSort,
     onRetry,
+    onOpenPath,
     onGoHome,
     onGoUp,
     onClearSearch,
@@ -697,6 +699,11 @@ export function Explorer(props: ExplorerProps) {
             <button className="btn" onClick={onGoHome}>
               返回主目录
             </button>
+            {errorPath ? (
+              <button className="btn" onClick={() => onOpenPath(errorPath)}>
+                在资源管理器中打开
+              </button>
+            ) : null}
             <button className="btn primary" onClick={onRetry}>
               重试
             </button>

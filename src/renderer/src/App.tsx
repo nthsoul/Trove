@@ -1943,6 +1943,11 @@ export default function App() {
               onRetry={() =>
                 void loadPath(activeTab.id, errorPath ?? displayPath, { historyMode: 'none' })
               }
+              onOpenPath={(path) => {
+                void window.trove.openPath(path).then((result) => {
+                  if (!result.ok) showToast(result.error ?? '无法打开这个位置。', 'error')
+                })
+              }}
               onGoHome={goHome}
               onGoUp={goUp}
               onClearSearch={() => {
