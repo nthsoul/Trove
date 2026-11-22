@@ -119,7 +119,7 @@ export function TabBar({
       { separator: true },
       {
         id: 'pin-tab',
-        label: menuTabPinned ? '从已固定移除' : '添加到已固定',
+        label: menuTabPinned ? '取消固定' : '添加到固定',
         icon: menuTabPinned ? PinOff : Pin,
         onSelect: () => onTogglePin(menuTab.path)
       },
