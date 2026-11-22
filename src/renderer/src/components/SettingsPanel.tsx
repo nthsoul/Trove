@@ -1,15 +1,10 @@
 import {
-  Columns2,
+  Check,
   ExternalLink,
   Minus,
   Monitor,
   Moon,
-  PieChart,
-  Pin,
   Plus,
-  Search,
-  ShieldCheck,
-  SquareTerminal,
   Sun
 } from 'lucide-react'
 import type { AppSettings, DriveInfo, ThemeMode } from '../../../shared/types'
@@ -265,50 +260,64 @@ export function SettingsPanel({
             <ExternalLink size={12} strokeWidth={1.8} />
           </button>
         </div>
-        <div className="about-highlights">
-          <div className="about-feature">
-            <Search size={13} strokeWidth={1.8} className="about-feature-icon" />
-            <div>
-              <div className="about-feature-title">即输即搜</div>
-              <div className="about-feature-desc">启动后台预扫描，当前目录和全盘都能快速查。</div>
-            </div>
-          </div>
-          <div className="about-feature">
-            <Columns2 size={13} strokeWidth={1.8} className="about-feature-icon" />
-            <div>
-              <div className="about-feature-title">单窗口多标签</div>
-              <div className="about-feature-desc">标签独立目录与历史，支持固定和双栏分屏。</div>
-            </div>
-          </div>
-          <div className="about-feature">
-            <SquareTerminal size={13} strokeWidth={1.8} className="about-feature-icon" />
-            <div>
-              <div className="about-feature-title">内置终端</div>
-              <div className="about-feature-desc">每个标签独立 PowerShell，不离开窗口就能操作。</div>
-            </div>
-          </div>
-          <div className="about-feature">
-            <PieChart size={13} strokeWidth={1.8} className="about-feature-icon" />
-            <div>
-              <div className="about-feature-title">空间一目了然</div>
-              <div className="about-feature-desc">磁盘占用无限层级下钻，并支持空间不足提醒。</div>
-            </div>
-          </div>
-          <div className="about-feature">
-            <Pin size={13} strokeWidth={1.8} className="about-feature-icon" />
-            <div>
-              <div className="about-feature-title">快速访问</div>
-              <div className="about-feature-desc">常用文件和文件夹随时可取，标签也能固定。</div>
-            </div>
-          </div>
-          <div className="about-feature">
-            <ShieldCheck size={13} strokeWidth={1.8} className="about-feature-icon" />
-            <div>
-              <div className="about-feature-title">本地优先</div>
-              <div className="about-feature-desc">不上传文件名、路径或内容，所有操作在本机完成。</div>
-            </div>
-          </div>
-        </div>
+        <ul className="about-advantages">
+          <li>
+            <Check size={12} strokeWidth={2.2} />
+            <span>
+              <strong>磁盘空间不足主动预警</strong>
+              每个磁盘可单独设置阈值，默认 10 GB；传统文件浏览器不会提前提醒，往往等写满才发现。
+            </span>
+          </li>
+          <li>
+            <Check size={12} strokeWidth={2.2} />
+            <span>
+              <strong>占用分析打开即用</strong>
+              复用后台索引，支持无限层级下钻；比传统工具少一次完整扫描，文件夹占用一眼看清。
+            </span>
+          </li>
+          <li>
+            <Check size={12} strokeWidth={2.2} />
+            <span>
+              <strong>搜索不用每次等遍历</strong>
+              启动后静默建立索引，当前目录和全盘都能快速查，不必每输入一次就重新扫磁盘。
+            </span>
+          </li>
+          <li>
+            <Check size={12} strokeWidth={2.2} />
+            <span>
+              <strong>单窗口多标签、双栏和固定标签</strong>
+              不用堆一桌资源管理器窗口；标签可固定，常用目录始终在手边。
+            </span>
+          </li>
+          <li>
+            <Check size={12} strokeWidth={2.2} />
+            <span>
+              <strong>文件操作更完整</strong>
+              撤销、冲突处理、跨盘复制、原地复制自动改名；比传统覆盖式操作更不容易丢文件。
+            </span>
+          </li>
+          <li>
+            <Check size={12} strokeWidth={2.2} />
+            <span>
+              <strong>终端和文件同屏</strong>
+              每个标签页有独立 PowerShell，不用再单独开一个终端窗口来回切换。
+            </span>
+          </li>
+          <li>
+            <Check size={12} strokeWidth={2.2} />
+            <span>
+              <strong>托盘常驻与开机自启</strong>
+              关闭主界面后继续在托盘运行，登录 Windows 时静默启动，不打断当前工作。
+            </span>
+          </li>
+          <li>
+            <Check size={12} strokeWidth={2.2} />
+            <span>
+              <strong>完全本地运行</strong>
+              不上传文件名、路径或内容；搜索索引和文件操作都只在本机完成。
+            </span>
+          </li>
+        </ul>
         <div className="about-note">完全本地运行，不上传文件名、路径或任何内容。</div>
       </section>
     </Modal>
