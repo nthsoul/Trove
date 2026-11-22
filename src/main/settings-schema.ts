@@ -6,6 +6,7 @@ const defaultSettings: AppSettings = {
   detailsPane: true,
   showHidden: false,
   autoLaunch: true,
+  diskThresholds: {},
   sort: { key: 'name', direction: 'asc' },
   pinnedFolders: [],
   recentFolders: [],
@@ -18,6 +19,16 @@ const isSortKey = (value: unknown): value is SortKey =>
 
 const isSortDirection = (value: unknown): value is SortDirection =>
   value === 'asc' || value === 'desc'
+
+function normalizeDiskThresholds(value: unknown): Record<string, number> {
+  if (!value || typeof value !== 'object') return {}
+  const result: Record<string, number> = {}
+  for (const [key, raw] of Object.entries(value)) {
+    if (!/^[A-Za-z]:$/.test(key) || typeof raw !== 'number' || !Number.isFinite(raw)) continue
+    result[key.toUpperCase()] = Math.min(1000000, Math.max(0, raw))
+  }
+  return result
+}
 
 export function normalizeSettings(value: unknown): AppSettings {
   if (!value || typeof value !== 'object') return { ...defaultSettings }
@@ -34,6 +45,7 @@ export function normalizeSettings(value: unknown): AppSettings {
     detailsPane: typeof input.detailsPane === 'boolean' ? input.detailsPane : true,
     showHidden: typeof input.showHidden === 'boolean' ? input.showHidden : false,
     autoLaunch: typeof input.autoLaunch === 'boolean' ? input.autoLaunch : true,
+    diskThresholds: normalizeDiskThresholds(input.diskThresholds),
     sort: {
       key: sort && isSortKey(sort.key) ? sort.key : 'name',
       direction:

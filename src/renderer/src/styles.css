@@ -4307,3 +4307,66 @@ body.resizing-terminal {
 .search-scope:hover {
   background: var(--accent-soft);
 }
+
+.disk-warning-bar {
+  display: flex;
+  min-height: 30px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--danger) 24%, var(--line));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  color: var(--danger);
+  font-size: 10px;
+}
+
+.disk-warning-text {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.disk-warning-action {
+  flex: 0 0 auto;
+  color: var(--danger);
+  font-size: 10px;
+  font-weight: 650;
+  text-decoration: underline;
+}
+
+.disk-threshold-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.disk-threshold-row {
+  padding: 7px 0;
+}
+
+.disk-threshold-input {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.disk-threshold-input input {
+  width: 62px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-data);
+  font-size: 11px;
+  text-align: right;
+}

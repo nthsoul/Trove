@@ -14,6 +14,7 @@ export interface AppSettings {
   detailsPane: boolean
   showHidden: boolean
   autoLaunch: boolean
+  diskThresholds: Record<string, number>
   sort: SortState
   pinnedFolders: string[]
   recentFolders: string[]

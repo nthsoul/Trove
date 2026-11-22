@@ -4,11 +4,13 @@ import {
   Sun,
   ExternalLink
 } from 'lucide-react'
-import type { AppSettings, ThemeMode } from '../../../shared/types'
+import type { AppSettings, DriveInfo, ThemeMode } from '../../../shared/types'
+import { formatBytes } from '../lib/format'
 import { Modal } from './Modal'
 
 interface SettingsPanelProps {
   settings: AppSettings
+  drives: DriveInfo[]
   version: string
   onUpdate: (patch: Partial<AppSettings>) => void
   onClose: () => void
@@ -42,7 +44,13 @@ function Switch({
   )
 }
 
-export function SettingsPanel({ settings, version, onUpdate, onClose }: SettingsPanelProps) {
+export function SettingsPanel({
+  settings,
+  drives,
+  version,
+  onUpdate,
+  onClose
+}: SettingsPanelProps) {
   return (
     <Modal
       title="设置"
@@ -143,6 +151,49 @@ export function SettingsPanel({ settings, version, onUpdate, onClose }: Settings
             onChange={(checked) => onUpdate({ autoLaunch: checked })}
             label="开机自启动"
           />
+        </div>
+      </section>
+
+      <section className="settings-section">
+        <div className="settings-label">磁盘空间提醒</div>
+        <div className="settings-note">
+          剩余空间低于阈值时提醒；每个磁盘独立设置，默认 10 GB，填 0 关闭该磁盘提醒。
+        </div>
+        <div className="disk-threshold-list">
+          {drives.map((drive) => {
+            const value = settings.diskThresholds[drive.letter] ?? 10
+            return (
+              <div className="settings-row disk-threshold-row" key={drive.letter}>
+                <div>
+                  <div className="settings-row-title">
+                    {drive.letter} {drive.label}
+                  </div>
+                  <div className="settings-row-desc">
+                    可用 {formatBytes(drive.free)} / {formatBytes(drive.total)}
+                  </div>
+                </div>
+                <label className="disk-threshold-input">
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={value}
+                    onChange={(event) => {
+                      const next = Math.max(0, Number(event.target.value) || 0)
+                      onUpdate({
+                        diskThresholds: {
+                          ...settings.diskThresholds,
+                          [drive.letter]: next
+                        }
+                      })
+                    }}
+                    aria-label={`${drive.letter} 磁盘提醒阈值 GB`}
+                  />
+                  <span>GB</span>
+                </label>
+              </div>
+            )
+          })}
         </div>
       </section>
 

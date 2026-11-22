@@ -25,6 +25,7 @@ import {
   SquareTerminal,
   Terminal,
   Trash2,
+  TriangleAlert,
   Undo2
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -77,6 +78,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   detailsPane: true,
   showHidden: false,
   autoLaunch: true,
+  diskThresholds: {},
   sort: { key: 'name', direction: 'asc' },
   pinnedFolders: [],
   recentFolders: [],
@@ -215,6 +217,7 @@ export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [addressToken, setAddressToken] = useState(0)
   const workspaceRef = useRef<HTMLDivElement>(null)
+  const diskWarnedRef = useRef<Set<string>>(new Set())
 
   const activeTabIdRef = useRef(activeTabId)
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0]
@@ -495,6 +498,37 @@ export default function App() {
   const hiddenCount = (listing?.entries ?? []).filter(
     (entry) => entry.isHidden || entry.isSystem
   ).length
+
+  const lowDisks = useMemo(
+    () =>
+      drives.filter((drive) => {
+        const threshold = settings.diskThresholds[drive.letter] ?? 10
+        return threshold > 0 && drive.free < threshold * 1024 ** 3
+      }),
+    [drives, settings.diskThresholds]
+  )
+
+  useEffect(() => {
+    const low = new Set(lowDisks.map((drive) => drive.letter))
+    const newlyLow = lowDisks.filter((drive) => !diskWarnedRef.current.has(drive.letter))
+    if (newlyLow.length > 0) {
+      const message = newlyLow
+        .map((drive) => {
+          const threshold = settings.diskThresholds[drive.letter] ?? 10
+          return `${drive.letter} 剩余 ${Math.round(drive.free / 1024 ** 3)} GB，低于 ${threshold} GB`
+        })
+        .join('；')
+      showToast(`磁盘空间不足：${message}`, 'error')
+    }
+    diskWarnedRef.current = low
+  }, [lowDisks, settings.diskThresholds, showToast])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void window.trove.refreshDrives().then(setDrives)
+    }, 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const recursiveActive =
     Boolean(query.trim()) &&
@@ -1885,6 +1919,24 @@ export default function App() {
             showHidden={settings.showHidden}
           />
 
+          {lowDisks.length > 0 ? (
+            <div className="disk-warning-bar">
+              <TriangleAlert size={14} strokeWidth={1.8} />
+              <span className="disk-warning-text">
+                磁盘空间不足：
+                {lowDisks
+                  .map((drive) => {
+                    const threshold = settings.diskThresholds[drive.letter] ?? 10
+                    return `${drive.letter} 剩余 ${Math.round(drive.free / 1024 ** 3)} GB（阈值 ${threshold} GB）`
+                  })
+                  .join('；')}
+              </span>
+              <button className="disk-warning-action" onClick={() => setSettingsOpen(true)}>
+                设置阈值
+              </button>
+            </div>
+          ) : null}
+
           {terminalTabs.size > 0 ? (
             <div className={`terminal-dock ${terminalOpen ? 'open' : ''}`}>
               {tabs
@@ -1948,6 +2000,7 @@ export default function App() {
       {settingsOpen ? (
         <SettingsPanel
           settings={settings}
+          drives={drives}
           version={version}
           onUpdate={updateSettings}
           onClose={() => setSettingsOpen(false)}
