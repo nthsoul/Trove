@@ -1,5 +1,5 @@
 import { promises as fs } from 'node:fs'
-import { basename, dirname, extname, join, relative, resolve } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type {
   FileConflict,
   FileOperationProgress,
@@ -24,8 +24,14 @@ interface OperationContext {
 const operations = new Map<string, { cancelled: boolean }>()
 
 function isSubPath(parent: string, child: string): boolean {
-  const rel = relative(resolve(parent), resolve(child))
-  return rel === '' || (!rel.startsWith('..') && !rel.includes('..'))
+  const from = resolve(parent)
+  const to = resolve(child)
+  if (from.toLowerCase() === to.toLowerCase()) return true
+  const rel = relative(from, to)
+  // On Windows, relative() returns an absolute path for different drives.
+  // Treat that as "not inside" rather than as a descendant.
+  if (!rel || isAbsolute(rel)) return false
+  return rel !== '..' && !rel.startsWith(`..${sep}`)
 }
 
 async function exists(path: string): Promise<boolean> {
