@@ -4370,3 +4370,139 @@ body.resizing-terminal {
   font-size: 11px;
   text-align: right;
 }
+
+/* ── Interaction polish ─────────────────────────────────────── */
+
+button:not(:disabled) {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 72%, transparent);
+  outline-offset: 2px;
+}
+
+.rows-scroll:focus-visible,
+.grid-scroll:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 58%, transparent);
+  outline-offset: -2px;
+}
+
+.nav-button,
+.icon-action,
+.view-button,
+.btn,
+.tab-close,
+.dialog-close,
+.tab-new,
+.search-scope,
+.menu-item,
+.quick-link,
+.drive-row {
+  transition:
+    transform 120ms ease-out,
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.nav-button:active:not(:disabled),
+.icon-action:active:not(:disabled),
+.view-button:active:not(:disabled),
+.tab-close:active:not(:disabled),
+.dialog-close:active:not(:disabled),
+.tab-new:active:not(:disabled),
+.search-scope:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.btn.primary:not(:disabled) {
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.btn.primary:hover:not(:disabled) {
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.tab {
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease,
+    transform 120ms ease;
+}
+
+.tab:active {
+  transform: scale(0.99);
+}
+
+.tab.active::before {
+  transform-origin: left center;
+  animation: tab-indicator 150ms ease-out;
+}
+
+@keyframes tab-indicator {
+  from {
+    opacity: 0.4;
+    transform: scaleX(0.45);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.file-row {
+  transition:
+    background-color 100ms ease,
+    box-shadow 100ms ease;
+}
+
+.menu-item:active:not(:disabled) {
+  transform: translateX(1px);
+}
+
+.switch:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: 3px;
+}
+
+.disk-warning-bar {
+  animation: fade-in 140ms ease-out;
+}
+
+.op-panel {
+  animation: op-panel-in 150ms ease-out;
+}
+
+@keyframes op-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
