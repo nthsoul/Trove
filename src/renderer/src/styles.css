@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --canvas: #f7f6f2;
   --surface: #fcfbf7;
   --sidebar: #efeee8;
@@ -4829,16 +4829,8 @@ button:not(:disabled) {
   }
 }
 
-.usage-panel.is-drilling .usage-row {
-  pointer-events: none;
-}
-
-.usage-drilling {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  color: var(--accent);
+.icon-spinning {
+  animation: spin 0.8s linear infinite;
 }
 
 .tab .tab-pin.is-pinned {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ExternalLink, FolderOpen, HardDrive, RefreshCw, X } from 'lucide-react'
 import type { DiskUsageNode, DiskUsageResult } from '../../../shared/types'
 import { dirnamePath, formatBytes } from '../lib/format'
@@ -19,31 +19,36 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
     Array<{ node: DiskUsageNode; result: DiskUsageResult }>
   >([])
   const [loading, setLoading] = useState(true)
-  const [drilling, setDrilling] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [drillDirection, setDrillDirection] = useState<'forward' | 'back'>('forward')
   const [error, setError] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; child: DiskUsageNode } | null>(
     null
   )
+  const navSeq = useRef(0)
 
   const refreshCurrent = async (): Promise<void> => {
+    const seq = ++navSeq.current
     const target = node?.path ?? rootPath
-    setDrilling(true)
+    setRefreshing(true)
     setError(null)
     try {
       const next = await window.trove.scanDiskUsage(target, true)
+      if (seq !== navSeq.current) return
       setResult(next)
       setNode(next.root)
     } catch (reason) {
-      setError((reason as Error).message)
+      if (seq === navSeq.current) setError((reason as Error).message)
     } finally {
-      setDrilling(false)
+      if (seq === navSeq.current) setRefreshing(false)
     }
   }
 
   useEffect(() => {
     let alive = true
+    const seq = ++navSeq.current
     setLoading(true)
+    setRefreshing(false)
     setDrillDirection('forward')
     setError(null)
     setNode(null)
@@ -51,15 +56,15 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
     void window.trove
       .scanDiskUsage(rootPath)
       .then((next) => {
-        if (!alive) return
+        if (!alive || seq !== navSeq.current) return
         setResult(next)
         setNode(next.root)
       })
       .catch((reason: Error) => {
-        if (alive) setError(reason.message)
+        if (alive && seq === navSeq.current) setError(reason.message)
       })
       .finally(() => {
-        if (alive) setLoading(false)
+        if (alive && seq === navSeq.current) setLoading(false)
       })
     return () => {
       alive = false
@@ -67,32 +72,33 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
   }, [rootPath])
 
   const drill = (child: DiskUsageNode): void => {
-    if (!child.isDirectory || !result || !node || drilling) return
+    if (!child.isDirectory || !result || !node) return
+    const seq = ++navSeq.current
     setStack((previous) => [...previous, { node, result }])
     setDrillDirection('forward')
-    setDrilling(true)
+    setRefreshing(false)
     setError(null)
     void window.trove
       .scanDiskUsage(child.path)
       .then((next) => {
+        if (seq !== navSeq.current) return
         setResult(next)
         setNode(next.root)
       })
       .catch((reason: Error) => {
-        setError(reason.message)
-      })
-      .finally(() => {
-        setDrilling(false)
+        if (seq === navSeq.current) setError(reason.message)
       })
   }
 
   const back = (): void => {
-    if (stack.length === 0 || drilling) return
+    if (stack.length === 0) return
+    navSeq.current += 1
     const previous = stack[stack.length - 1]
     setStack((items) => items.slice(0, -1))
     setResult(previous.result)
     setNode(previous.node)
     setDrillDirection('back')
+    setRefreshing(false)
     setError(null)
   }
 
@@ -131,10 +137,7 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
 
   return (
     <div className="usage-overlay" onClick={onClose}>
-      <div
-        className={`usage-panel ${drilling ? 'is-drilling' : ''}`}
-        onClick={(event) => event.stopPropagation()}
-      >
+      <div className="usage-panel" onClick={(event) => event.stopPropagation()}>
         <div className="usage-head">
           <div className="usage-heading">
             <span className="usage-icon">
@@ -148,19 +151,17 @@ export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProp
             </div>
           </div>
           <div className="usage-actions">
-            {drilling ? (
-              <span className="usage-drilling" aria-label="正在读取">
-                <span className="mini-spinner" aria-hidden="true" />
-              </span>
-            ) : null}
             <button
               className="icon-action"
               onClick={() => void refreshCurrent()}
-              disabled={loading || drilling}
               aria-label="刷新"
               data-tip="刷新"
             >
-              <RefreshCw size={14} strokeWidth={1.8} />
+              <RefreshCw
+                size={14}
+                strokeWidth={1.8}
+                className={refreshing ? 'icon-spinning' : undefined}
+              />
             </button>
             <button
               className="icon-action"
