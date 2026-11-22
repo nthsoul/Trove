@@ -44,6 +44,8 @@ interface TabBarProps {
   onDuplicate: (id: string) => void
   onCloseOthers: (id: string) => void
   onTogglePin: (path: string) => void
+  pinnedTabIds: Set<string>
+  onToggleTabPin: (id: string) => void
 }
 
 interface TabMenuState {
@@ -69,7 +71,9 @@ export function TabBar({
   onOpenNewTab,
   onDuplicate,
   onCloseOthers,
-  onTogglePin
+  onTogglePin,
+  pinnedTabIds,
+  onToggleTabPin
 }: TabBarProps) {
   const [menu, setMenu] = useState<TabMenuState | null>(null)
   const [quickOpen, setQuickOpen] = useState(false)
@@ -100,6 +104,7 @@ export function TabBar({
   const menuTabPinned = Boolean(
     menuTab && pinnedFolders.some((path) => samePath(path, menuTab.path))
   )
+  const menuTabLocked = Boolean(menuTab && pinnedTabIds.has(menuTab.id))
   const menuItems: MenuEntry[] = []
   if (menuTab) {
     menuItems.push(
@@ -129,6 +134,7 @@ export function TabBar({
         label: '关闭标签页',
         icon: X,
         shortcut: 'Ctrl W',
+        disabled: menuTabLocked,
         onSelect: () => onClose(menuTab.id)
       },
       {
@@ -220,10 +226,13 @@ export function TabBar({
       >
         {tabs.map((tab) => {
           const active = tab.id === activeId
+          const pinned = pinnedTabIds.has(tab.id)
           return (
             <div
               key={tab.id}
-              className={`tab ${active ? 'active' : ''} ${tab.error ? 'has-error' : ''}`}
+              className={`tab ${active ? 'active' : ''} ${tab.error ? 'has-error' : ''} ${
+                pinned ? 'is-pinned' : ''
+              }`}
               role="tab"
               aria-selected={active}
               tabIndex={0}
@@ -238,7 +247,7 @@ export function TabBar({
               onAuxClick={(event) => {
                 if (event.button === 1) {
                   event.preventDefault()
-                  onClose(tab.id)
+                  if (!pinned) onClose(tab.id)
                 }
               }}
               onContextMenu={(event) => {
@@ -256,12 +265,28 @@ export function TabBar({
               </span>
               <span className="tab-title">{tab.title || '新标签页'}</span>
               <button
+                className={`tab-pin ${pinned ? 'is-pinned' : ''}`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onToggleTabPin(tab.id)
+                }}
+                aria-label={pinned ? `取消固定 ${tab.title || '标签页'}` : `固定 ${tab.title || '标签页'}`}
+                data-tip={pinned ? '取消固定标签页' : '固定标签页'}
+                tabIndex={-1}
+              >
+                <Pin size={11} strokeWidth={1.9} />
+              </button>
+              <button
                 className="tab-close"
                 onClick={(event) => {
                   event.stopPropagation()
                   onClose(tab.id)
                 }}
-                aria-label={`关闭 ${tab.title || '标签页'}`}
+                disabled={pinned}
+                aria-label={
+                  pinned ? '固定标签页不能关闭' : `关闭 ${tab.title || '标签页'}`
+                }
+                title={pinned ? '固定标签页不能关闭' : undefined}
                 tabIndex={-1}
               >
                 <X size={12} strokeWidth={2} />

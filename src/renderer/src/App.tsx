@@ -201,6 +201,7 @@ export default function App() {
   const [splitRatio, setSplitRatio] = useState(0.5)
   const [splitRefresh, setSplitRefresh] = useState(0)
   const [terminalTabs, setTerminalTabs] = useState<Set<string>>(() => new Set())
+  const [pinnedTabIds, setPinnedTabIds] = useState<Set<string>>(() => new Set())
   const terminalOpen = terminalTabs.has(activeTabId)
   const [usageOpen, setUsageOpen] = useState(false)
   const [recursiveResults, setRecursiveResults] = useState<FsEntry[] | null>(null)
@@ -492,6 +493,7 @@ export default function App() {
   const query = activeTab.query
   const history = activeTab.history
   const historyIndex = activeTab.historyIndex
+  const activeTabPinned = pinnedTabIds.has(activeTab.id)
   const displayPath = pendingPath ?? listing?.path ?? errorPath ?? ''
   const currentPath = displayPath || activeTab.path
 
@@ -708,18 +710,26 @@ export default function App() {
   const navigate = useCallback(
     (target: string): void => {
       if (!target) return
+      if (pinnedTabIds.has(activeTab.id) && !samePath(target, displayPath)) {
+        showToast('标签页已固定，不能切换路径')
+        return
+      }
       void loadPath(activeTab.id, target, { historyMode: 'push' })
     },
-    [activeTab.id, loadPath]
+    [activeTab.id, displayPath, loadPath, pinnedTabIds, showToast]
   )
 
   const goHistory = useCallback(
     (nextIndex: number): void => {
+      if (pinnedTabIds.has(activeTab.id)) {
+        showToast('标签页已固定，不能切换路径')
+        return
+      }
       const target = activeTab.history[nextIndex]
       if (!target) return
       void loadPath(activeTab.id, target, { historyMode: 'none', historyIndex: nextIndex })
     },
-    [activeTab.history, activeTab.id, loadPath]
+    [activeTab.history, activeTab.id, loadPath, pinnedTabIds, showToast]
   )
 
   const goUp = useCallback((): void => {
@@ -764,6 +774,10 @@ export default function App() {
     (tabId: string): void => {
       const index = tabs.findIndex((tab) => tab.id === tabId)
       if (index < 0) return
+      if (pinnedTabIds.has(tabId)) {
+        showToast('固定标签页不能关闭')
+        return
+      }
       if (tabs.length <= 1) {
         void window.trove.closeWindow()
         return
@@ -785,23 +799,43 @@ export default function App() {
       }
       setContextMenu(null)
     },
-    [activeTabId, tabs]
+    [activeTabId, pinnedTabIds, showToast, tabs]
   )
 
   const closeOtherTabs = useCallback(
     (tabId: string): void => {
       const tab = tabs.find((item) => item.id === tabId)
       if (!tab) return
-      setTabs([tab])
+      const kept = tabs.filter((item) => item.id === tab.id || pinnedTabIds.has(item.id))
+      setTabs(kept)
+      const keptIds = new Set(kept.map((item) => item.id))
       setTerminalTabs((previous) => {
-        if (!previous.has(tab.id)) return previous
-        return new Set([tab.id])
+        const next = new Set([...previous].filter((id) => keptIds.has(id)))
+        return next
+      })
+      setPinnedTabIds((previous) => {
+        const next = new Set([...previous].filter((id) => keptIds.has(id)))
+        return next
       })
       activeTabIdRef.current = tab.id
       setActiveTabId(tab.id)
       setContextMenu(null)
     },
-    [tabs]
+    [pinnedTabIds, tabs]
+  )
+
+  const toggleTabPin = useCallback(
+    (tabId: string): void => {
+      const pinned = pinnedTabIds.has(tabId)
+      setPinnedTabIds((previous) => {
+        const next = new Set(previous)
+        if (next.has(tabId)) next.delete(tabId)
+        else next.add(tabId)
+        return next
+      })
+      showToast(pinned ? '标签页已取消固定' : '标签页已固定')
+    },
+    [pinnedTabIds, showToast]
   )
 
   const cycleTab = useCallback(
@@ -1816,6 +1850,8 @@ export default function App() {
         onDuplicate={duplicateTab}
         onCloseOthers={closeOtherTabs}
         onTogglePin={togglePinned}
+        pinnedTabIds={pinnedTabIds}
+        onToggleTabPin={toggleTabPin}
       />
 
       <div className={`workspace ${splitOpen ? 'with-split' : ''}`} ref={workspaceRef}>
@@ -1842,9 +1878,11 @@ export default function App() {
         <main className={`content ${terminalOpen ? 'with-terminal' : ''}`}>
           <CommandBar
             path={displayPath}
-            canGoBack={historyIndex > 0}
-            canGoForward={historyIndex >= 0 && historyIndex < history.length - 1}
-            canGoUp={Boolean(listing?.parent ?? dirnamePath(displayPath))}
+            canGoBack={!activeTabPinned && historyIndex > 0}
+            canGoForward={
+              !activeTabPinned && historyIndex >= 0 && historyIndex < history.length - 1
+            }
+            canGoUp={!activeTabPinned && Boolean(listing?.parent ?? dirnamePath(displayPath))}
             loading={loading}
             query={query}
             view={settings.view}

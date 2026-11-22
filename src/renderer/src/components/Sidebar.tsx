@@ -142,7 +142,7 @@ export function Sidebar({
           }}
         >
           <div className="side-title">
-            <span>已固定</span>
+            <span>快速访问</span>
             <span className="side-count">{pinnedFolders.length}</span>
           </div>
           <div className="side-list">
@@ -245,7 +245,7 @@ export function Sidebar({
 
         <section className="side-section">
           <div className="side-title">
-            <span>快速访问</span>
+            <span>常用位置</span>
           </div>
           <div className="side-list">
             {quickAccess.map((item) => {
