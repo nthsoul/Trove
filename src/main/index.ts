@@ -44,6 +44,7 @@ import {
   undoFileOperation
 } from './file-operations'
 import { cancelSearch, searchFiles } from './search'
+import { ensureIndex, invalidateIndexes, searchIndex } from './index-service'
 import { recyclePath } from './trash'
 import { listFolderOpeners, openFolderWith } from './openers'
 import { DARK_TITLEBAR, LIGHT_TITLEBAR, WindowManager, resolveExistingPath } from './windows'
@@ -261,6 +262,7 @@ function registerIpc(): void {
         }
       }
     }
+    if (trashed > 0) invalidateIndexes()
     return { ok: true, path: String(trashed) }
   })
 
@@ -282,6 +284,7 @@ function registerIpc(): void {
         }
       }
     }
+    invalidateIndexes()
     return { ok: true }
   })
 
@@ -293,6 +296,7 @@ function registerIpc(): void {
       if (target.toLowerCase() === source.toLowerCase()) return { ok: true, path: source }
       if (existsSync(target)) return { ok: false, error: `“${name}”已经存在。` }
       await fs.rename(source, target)
+      invalidateIndexes()
       return { ok: true, path: target }
     } catch (error) {
       return { ok: false, error: friendlyFsError(error, request?.path ?? '').message }
@@ -305,6 +309,7 @@ function registerIpc(): void {
       const name = validateEntryName(request?.name ?? '新建文件夹')
       const target = await uniqueFolderPath(parent, name)
       await fs.mkdir(target)
+      invalidateIndexes()
       return { ok: true, path: target }
     } catch (error) {
       return { ok: false, error: friendlyFsError(error, request?.parent ?? '').message }
@@ -327,15 +332,19 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('fs:copy-entries', async (event, paths: string[], destination: string, policy: ConflictPolicy | undefined, id: string) => {
-    return copyOrMove('copy', paths ?? [], destination, policy, id, (progress) => {
+    const result = await copyOrMove('copy', paths ?? [], destination, policy, id, (progress) => {
       if (!event.sender.isDestroyed()) event.sender.send('file-op:progress', progress)
     })
+    if (result.ok) invalidateIndexes()
+    return result
   })
 
   ipcMain.handle('fs:move-entries', async (event, paths: string[], destination: string, policy: ConflictPolicy | undefined, id: string) => {
-    return copyOrMove('move', paths ?? [], destination, policy, id, (progress) => {
+    const result = await copyOrMove('move', paths ?? [], destination, policy, id, (progress) => {
       if (!event.sender.isDestroyed()) event.sender.send('file-op:progress', progress)
     })
+    if (result.ok) invalidateIndexes()
+    return result
   })
 
   ipcMain.handle('fs:cancel-operation', async (_event, id: string) => {
@@ -348,23 +357,32 @@ function registerIpc(): void {
 
   ipcMain.handle('fs:create-file', async (_event, request: MakeFolderRequest) => {
     if (!request?.parent || !request.name) return { ok: false, error: '名称无效。' }
-    return createFile(request.parent, request.name)
+    const result = await createFile(request.parent, request.name)
+    if (result.ok) invalidateIndexes()
+    return result
   })
 
-  ipcMain.handle(
-    'fs:search',
-    async (
-      event,
-      root: string,
-      filters: SearchFilters,
-      recursive: boolean,
-      id: string
-    ) => {
-      return searchFiles(root, filters, recursive, id, (progress) => {
-        if (!event.sender.isDestroyed()) event.sender.send('search:progress', progress)
-      })
-    }
-  )
+  ipcMain.handle('fs:search', async (
+    event,
+    root: string,
+    filters: SearchFilters,
+    recursive: boolean,
+    id: string
+  ) => {
+    return searchFiles(root, filters, recursive, id, (progress) => {
+      if (!event.sender.isDestroyed()) event.sender.send('search:progress', progress)
+    })
+  })
+
+  ipcMain.handle('index:ensure', async (event, root: string) => {
+    return ensureIndex(root, (progress) => {
+      if (!event.sender.isDestroyed()) event.sender.send('index:progress', progress)
+    })
+  })
+
+  ipcMain.handle('index:search', async (_event, root: string, filters: SearchFilters) => {
+    return searchIndex(root, filters)
+  })
 
   ipcMain.handle('fs:cancel-search', async (_event, id: string) => {
     cancelSearch(id)

@@ -34,6 +34,7 @@ interface CommandBarProps {
   splitOpen: boolean
   terminalOpen: boolean
   searching: boolean
+  searchScope: 'current' | 'global'
   searchRef: RefObject<HTMLInputElement | null>
   addressFocusToken: number
   onBack: () => void
@@ -48,6 +49,7 @@ interface CommandBarProps {
   onToggleSplit: () => void
   onToggleUsage: () => void
   onToggleTerminal: () => void
+  onToggleSearchScope: () => void
 }
 
 export function CommandBar({
@@ -63,6 +65,7 @@ export function CommandBar({
   splitOpen,
   terminalOpen,
   searching,
+  searchScope,
   searchRef,
   addressFocusToken,
   onBack,
@@ -76,7 +79,8 @@ export function CommandBar({
   onToggleHidden,
   onToggleSplit,
   onToggleUsage,
-  onToggleTerminal
+  onToggleTerminal,
+  onToggleSearchScope
 }: CommandBarProps) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(path)
@@ -264,9 +268,9 @@ export function CommandBar({
           ref={searchRef}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="搜索当前目录及子目录"
+          placeholder="搜索"
           spellCheck={false}
-          title="自动递归搜索；支持 ext:md、type:image、size:>10mb、modified:today、-排除词"
+          title="搜索当前目录及子目录；支持 ext:md、type:image、size:>10mb、modified:today、-排除词"
           aria-label="递归搜索当前文件夹及子目录"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
@@ -287,9 +291,28 @@ export function CommandBar({
           >
             <X size={12} strokeWidth={2} />
           </button>
-        ) : (
-          <kbd className="search-kbd">Ctrl F</kbd>
-        )}
+        ) : null}
+        <button
+          type="button"
+          className={`search-scope ${searchScope === 'global' ? 'is-global' : ''}`}
+          onMouseDown={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            onToggleSearchScope()
+          }}
+          title={
+            searchScope === 'current'
+              ? '当前范围：当前目录及子目录；点击切换到全局'
+              : '当前范围：整个驱动器；点击切换到当前目录'
+          }
+          aria-label={searchScope === 'current' ? '切换到全局搜索' : '切换到当前目录搜索'}
+        >
+          {searchScope === 'current' ? '当前' : '全局'}
+        </button>
       </label>
       </div>
 

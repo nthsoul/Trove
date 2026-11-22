@@ -1,4 +1,4 @@
-import { promises as fs } from 'node:fs'
+﻿import { promises as fs } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { FsEntry, SearchFilters, SearchProgress, SearchResult } from '../shared/types'
 
@@ -66,7 +66,7 @@ const CODE_EXTENSIONS = new Set([
   '.bat'
 ])
 
-function fuzzyScore(text: string, pattern: string): number | null {
+export function fuzzyScore(text: string, pattern: string): number | null {
   if (!pattern) return 0
   const haystack = text.toLowerCase()
   if (haystack === pattern) return 1000
@@ -112,7 +112,7 @@ function typeMatches(entry: FsEntry, type: string): boolean {
   }
 }
 
-function matches(entry: FsEntry, filters: SearchFilters): boolean {
+export function matchesFilters(entry: FsEntry, filters: SearchFilters): boolean {
   if (filters.types.length > 0 && !filters.types.some((type) => typeMatches(entry, type))) {
     return false
   }
@@ -177,7 +177,7 @@ export async function searchFiles(
           birthtimeMs: stats.birthtimeMs,
           ext: dirent.isDirectory() ? '' : extname(dirent.name).toLowerCase()
         }
-        if (matches(entry, filters)) {
+        if (matchesFilters(entry, filters)) {
           results.push(entry)
           if (results.length >= maxResults) {
             truncated = true
@@ -203,3 +203,4 @@ export function cancelSearch(id: string): void {
   const state = searches.get(id)
   if (state) state.cancelled = true
 }
+

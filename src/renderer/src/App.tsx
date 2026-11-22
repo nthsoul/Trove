@@ -196,7 +196,10 @@ export default function App() {
   const [recursiveResults, setRecursiveResults] = useState<FsEntry[] | null>(null)
   const [recursiveResultTab, setRecursiveResultTab] = useState<string | null>(null)
   const [recursiveSearching, setRecursiveSearching] = useState(false)
-  const recursiveSearchIdRef = useRef<string | null>(null)
+  const [searchRefresh, setSearchRefresh] = useState(0)
+  const [searchScope, setSearchScope] = useState<'current' | 'global'>(() =>
+    window.localStorage.getItem('trove.searchScope') === 'global' ? 'global' : 'current'
+  )
   const [clipboardState, setClipboardState] = useState<{
     mode: 'copy' | 'cut'
     paths: string[]
@@ -497,7 +500,13 @@ export default function App() {
   const recursiveActive =
     Boolean(query.trim()) &&
     recursiveResultTab === activeTab.id &&
-    recursiveResults !== null
+    (recursiveResults?.length ?? 0) > 0
+
+  const searchRoot = useMemo(() => {
+    if (searchScope === 'current') return displayPath
+    const match = displayPath.match(/^([A-Za-z]:)[\\/]/)
+    return match ? `${match[1]}\\` : displayPath
+  }, [displayPath, searchScope])
 
   const displayEntries = useMemo(() => {
     const source = listing?.entries ?? []
@@ -532,44 +541,62 @@ export default function App() {
       return
     }
     let cancelled = false
+    let inFlight = false
+    let pending = false
+    const filters = parseSearch(trimmed)
     setRecursiveResults(null)
     setRecursiveResultTab(null)
-    const previousId = recursiveSearchIdRef.current
-    if (previousId) {
-      void window.trove.cancelSearch(previousId)
-      recursiveSearchIdRef.current = null
-    }
     setRecursiveSearching(true)
-    const timer = window.setTimeout(() => {
-      const id = `recursive-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-      recursiveSearchIdRef.current = id
-      void window.trove
-        .searchFiles(displayPath, parseSearch(trimmed), true, id)
-        .then((result) => {
-          if (cancelled || recursiveSearchIdRef.current !== id) return
-          setRecursiveResults(result.entries)
-          setRecursiveResultTab(activeTab.id)
-        })
-        .catch((reason: Error) => {
-          if (!cancelled) showToast(reason.message || '递归搜索失败。', 'error')
-        })
-        .finally(() => {
-          if (!cancelled && recursiveSearchIdRef.current === id) {
-            recursiveSearchIdRef.current = null
-            setRecursiveSearching(false)
-          }
-        })
-    }, 450)
+
+    const run = async (): Promise<void> => {
+      if (inFlight) {
+        pending = true
+        return
+      }
+      inFlight = true
+      try {
+        const result = await window.trove.searchIndex(searchRoot, filters)
+        if (cancelled) return
+        setRecursiveResults(result.entries)
+        setRecursiveResultTab(activeTab.id)
+        setRecursiveSearching(!result.ready)
+      } catch (reason) {
+        if (!cancelled) {
+          showToast((reason as Error).message || '搜索失败。', 'error')
+          setRecursiveSearching(false)
+        }
+      } finally {
+        inFlight = false
+        if (pending && !cancelled) {
+          pending = false
+          void run()
+        }
+      }
+    }
+
+    void window.trove.ensureIndex(searchRoot)
+    const offProgress = window.trove.onIndexProgress((progress) => {
+      if (progress.root.toLowerCase() === searchRoot.toLowerCase()) void run()
+    })
+    const timer = window.setTimeout(() => void run(), 120)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
-      const activeId = recursiveSearchIdRef.current
-      if (activeId) {
-        void window.trove.cancelSearch(activeId)
-        recursiveSearchIdRef.current = null
-      }
+      offProgress()
+      setRecursiveSearching(false)
     }
-  }, [activeTab.id, displayPath, query, showToast])
+  }, [activeTab.id, query, searchRefresh, searchRoot, showToast])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (searchRoot) void window.trove.ensureIndex(searchRoot)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [searchRoot])
+
+  useEffect(() => {
+    window.localStorage.setItem('trove.searchScope', searchScope)
+  }, [searchScope])
 
   useEffect(() => {
     if (!recursiveResults) return
@@ -806,6 +833,7 @@ export default function App() {
         selectPaths: [...tab.selection],
         keepQuery: true
       })
+      setSearchRefresh((previous) => previous + 1)
     },
     [activeTab, loadPath]
   )
@@ -953,6 +981,7 @@ export default function App() {
         if (kind === 'move') setClipboardState(null)
         await refresh(true)
         setSplitRefresh((previous) => previous + 1)
+        setSearchRefresh((previous) => previous + 1)
         showToast(kind === 'copy' ? '复制完成' : '移动完成')
       } else if (!result.cancelled) {
         showToast(result.error ?? '文件操作失败。', 'error')
@@ -1627,6 +1656,10 @@ export default function App() {
         }))
     : []
 
+  const toggleSearchScope = useCallback((): void => {
+    setSearchScope((previous) => (previous === 'current' ? 'global' : 'current'))
+  }, [])
+
   const toggleTerminal = useCallback((): void => {
     setTerminalTabs((previous) => {
       const next = new Set(previous)
@@ -1743,6 +1776,7 @@ export default function App() {
             splitOpen={splitOpen}
             terminalOpen={terminalOpen}
             searching={recursiveSearching}
+            searchScope={searchScope}
             searchRef={searchRef}
             addressFocusToken={addressToken}
             onBack={() => goHistory(historyIndex - 1)}
@@ -1761,6 +1795,7 @@ export default function App() {
             onToggleSplit={toggleSplit}
             onToggleUsage={() => setUsageOpen(true)}
             onToggleTerminal={toggleTerminal}
+            onToggleSearchScope={toggleSearchScope}
           />
 
           <div className="stage">

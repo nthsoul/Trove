@@ -40,5 +40,12 @@ const focused = await page.evaluate(
 )
 assert.equal(focused, true)
 
+await page.getByRole('button', { name: '切换到全局搜索' }).click()
+await page.waitForTimeout(300)
+assert.equal(await page.locator('.search-scope').innerText(), '全局')
+await page.getByRole('button', { name: '切换到当前目录搜索' }).click()
+await page.waitForTimeout(300)
+assert.equal(await page.locator('.search-scope').innerText(), '当前')
+
 console.log('search test passed')
 await app.close()

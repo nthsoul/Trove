@@ -9,6 +9,8 @@ import type {
   FileOperationResult,
   FileUndo,
   FolderSizeInfo,
+  IndexProgress,
+  IndexSearchResult,
   MakeFolderRequest,
   OperationResult,
   RenameRequest,
@@ -76,6 +78,10 @@ const api: TroveApi = {
   cancelSearch: (operationId) =>
     ipcRenderer.invoke('fs:cancel-search', operationId) as Promise<void>,
   onSearchProgress: (callback) => subscribe<SearchProgress>('search:progress', callback),
+  ensureIndex: (root) => ipcRenderer.invoke('index:ensure', root) as Promise<IndexProgress>,
+  searchIndex: (root, filters) =>
+    ipcRenderer.invoke('index:search', root, filters) as Promise<IndexSearchResult>,
+  onIndexProgress: (callback) => subscribe<IndexProgress>('index:progress', callback),
   createTerminal: (cwd, cols, rows) =>
     ipcRenderer.invoke('terminal:create', cwd, cols, rows) as Promise<string>,
   writeTerminal: (id, data) => ipcRenderer.send('terminal:write', id, data),
