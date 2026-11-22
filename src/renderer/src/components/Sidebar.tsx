@@ -7,7 +7,7 @@ import {
   RefreshCw
 } from 'lucide-react'
 import type { DriveInfo, QuickAccessItem } from '../../../shared/types'
-import { basenamePath, driveUsage, formatBytes, isInside, samePath } from '../lib/format'
+import { basenamePath, driveUsage, formatBytes, formatCount, isInside, samePath } from '../lib/format'
 import { quickAccessIcon } from '../lib/quick-access'
 
 interface SidebarProps {
@@ -16,6 +16,8 @@ interface SidebarProps {
   recentFolders: string[]
   pinnedKinds: Record<string, boolean>
   drives: DriveInfo[]
+  scanning: boolean
+  indexed: number
   currentPath: string
   onNavigate: (path: string) => void
   onOpenPinned: (path: string) => void
@@ -31,6 +33,8 @@ export function Sidebar({
   recentFolders,
   pinnedKinds,
   drives,
+  scanning,
+  indexed,
   currentPath,
   onNavigate,
   onOpenPinned,
@@ -282,9 +286,10 @@ export function Sidebar({
         </section>
       </div>
 
-      <div className="side-foot">
-        <span className="pulse-dot" aria-hidden="true" />
-        文件夹大小自动统计
+      <div className={`side-foot ${scanning ? 'is-scanning' : ''}`}>
+        <span className={`pulse-dot ${scanning ? 'is-scanning' : ''}`} aria-hidden="true" />
+        <span>{scanning ? '扫描中' : '扫描完成'}</span>
+        {indexed > 0 ? <span className="side-foot-count">{formatCount(indexed)} 项</span> : null}
       </div>
     </aside>
   )

@@ -6,6 +6,7 @@ import type {
   FsEntry,
   IndexProgress,
   IndexSearchResult,
+  IndexStatus,
   SearchFilters
 } from '../shared/types'
 import { fuzzyScore, matchesFilters } from './search'
@@ -309,6 +310,16 @@ export function searchGlobalIndex(
   return {
     entries: matched.slice(0, limit).map((item) => item.entry),
     ready
+  }
+}
+
+export function getIndexStatus(): IndexStatus {
+  const states = [...indexes.values()]
+  return {
+    scanning: states.some((state) => state.scanning),
+    scanned: states.reduce((sum, state) => sum + state.scanned, 0),
+    indexed: states.reduce((sum, state) => sum + state.entries.length, 0),
+    roots: states.length
   }
 }
 

@@ -225,6 +225,13 @@ export interface IndexSearchResult {
   ready: boolean
 }
 
+export interface IndexStatus {
+  scanning: boolean
+  scanned: number
+  indexed: number
+  roots: number
+}
+
 export interface TroveApi {
   bootstrap(): Promise<Bootstrap>
   listDirectory(path: string): Promise<DirListing>
@@ -278,6 +285,7 @@ export interface TroveApi {
   searchIndex(root: string, filters: SearchFilters): Promise<IndexSearchResult>
   ensureGlobalIndex(roots: string[]): Promise<IndexProgress[]>
   searchGlobalIndex(filters: SearchFilters): Promise<IndexSearchResult>
+  getIndexStatus(): Promise<IndexStatus>
   onIndexProgress(callback: (progress: IndexProgress) => void): () => void
   createTerminal(cwd: string, cols: number, rows: number): Promise<string>
   writeTerminal(id: string, data: string): void

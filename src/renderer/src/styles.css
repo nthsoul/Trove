@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --canvas: #f7f6f2;
   --surface: #fcfbf7;
   --sidebar: #efeee8;
@@ -2362,7 +2362,7 @@ html[data-theme='dark'] .file-fallback[data-tone='deck'] {
 
 .menu-layer {
   position: fixed;
-  z-index: 90;
+  z-index: 130;
   inset: 0;
 }
 
@@ -4546,3 +4546,44 @@ button:not(:disabled) {
   }
 }
 
+
+.side-foot {
+  display: flex;
+  height: 34px;
+  flex: 0 0 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 18px;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font-size: 10px;
+}
+
+.side-foot-count {
+  overflow: hidden;
+  margin-left: auto;
+  color: var(--faint);
+  font-family: var(--font-data);
+  font-size: 8.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pulse-dot {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.pulse-dot.is-scanning {
+  animation: scan-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes scan-pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}

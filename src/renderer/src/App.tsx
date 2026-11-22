@@ -40,6 +40,7 @@ import type {
   FolderOpener,
   FsEntry,
   FolderSizeInfo,
+  IndexStatus,
   QuickAccessItem,
   WindowStateInfo
 } from '../../shared/types'
@@ -171,6 +172,12 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const [quickAccess, setQuickAccess] = useState<QuickAccessItem[]>([])
   const [drives, setDrives] = useState<DriveInfo[]>([])
+  const [indexStatus, setIndexStatus] = useState<IndexStatus>({
+    scanning: true,
+    scanned: 0,
+    indexed: 0,
+    roots: 0
+  })
   const [folderOpeners, setFolderOpeners] = useState<FolderOpener[]>([])
   const [pinnedKinds, setPinnedKinds] = useState<Record<string, boolean>>({})
   const [version, setVersion] = useState('1.0.0')
@@ -524,10 +531,23 @@ export default function App() {
   }, [lowDisks, settings.diskThresholds, showToast])
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      void window.trove.refreshDrives().then(setDrives)
-    }, 60_000)
-    return () => window.clearInterval(timer)
+    let alive = true
+    let timer = 0
+    const poll = async (): Promise<void> => {
+      try {
+        const status = await window.trove.getIndexStatus()
+        if (!alive) return
+        setIndexStatus(status)
+        timer = window.setTimeout(poll, status.scanning ? 800 : 5000)
+      } catch {
+        if (alive) timer = window.setTimeout(poll, 5000)
+      }
+    }
+    void poll()
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
   }, [])
 
   const recursiveActive =
@@ -564,6 +584,13 @@ export default function App() {
     settings.sort,
     sizes
   ])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void window.trove.refreshDrives().then(setDrives)
+    }, 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -1797,6 +1824,8 @@ export default function App() {
           recentFolders={settings.recentFolders}
           pinnedKinds={pinnedKinds}
           drives={drives}
+          scanning={indexStatus.scanning}
+          indexed={indexStatus.indexed}
           currentPath={currentPath}
           onNavigate={navigate}
           onOpenPinned={openPinned}
@@ -2041,7 +2070,14 @@ export default function App() {
       ) : null}
 
       {usageOpen ? (
-        <UsagePanel rootPath={displayPath} onClose={() => setUsageOpen(false)} />
+        <UsagePanel
+          rootPath={displayPath}
+          onOpenLocation={(path) => {
+            setUsageOpen(false)
+            navigate(path)
+          }}
+          onClose={() => setUsageOpen(false)}
+        />
       ) : null}
 
       {operationProgress ? (

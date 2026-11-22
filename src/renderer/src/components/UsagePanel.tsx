@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, HardDrive, X } from 'lucide-react'
+import { ChevronLeft, ExternalLink, FolderOpen, HardDrive, X } from 'lucide-react'
 import type { DiskUsageNode, DiskUsageResult } from '../../../shared/types'
-import { formatBytes } from '../lib/format'
+import { dirnamePath, formatBytes } from '../lib/format'
+import { ContextMenu, type MenuEntry } from './ContextMenu'
 
 interface UsagePanelProps {
   rootPath: string
+  onOpenLocation: (path: string) => void
   onClose: () => void
 }
 
 const BAR_COLORS = ['#2f6b58', '#7d8f6a', '#b08d57', '#8c6f5a', '#5f7f8f', '#9b6b6b']
 
-export function UsagePanel({ rootPath, onClose }: UsagePanelProps) {
+export function UsagePanel({ rootPath, onOpenLocation, onClose }: UsagePanelProps) {
   const [result, setResult] = useState<DiskUsageResult | null>(null)
   const [node, setNode] = useState<DiskUsageNode | null>(null)
   const [stack, setStack] = useState<
@@ -18,6 +20,9 @@ export function UsagePanel({ rootPath, onClose }: UsagePanelProps) {
   >([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; child: DiskUsageNode } | null>(
+    null
+  )
 
   useEffect(() => {
     let alive = true
@@ -72,6 +77,29 @@ export function UsagePanel({ rootPath, onClose }: UsagePanelProps) {
 
   const total = node?.size ?? result?.totalBytes ?? 0
   const children = (node?.children ?? []).filter((child) => child.size > 0).slice(0, 18)
+  const menuItems: MenuEntry[] = menu
+    ? [
+        {
+          id: 'open-location',
+          label: '在 Trove 中打开所在位置',
+          icon: FolderOpen,
+          onSelect: () => {
+            const parent = dirnamePath(menu.child.path)
+            if (parent) onOpenLocation(parent)
+            setMenu(null)
+          }
+        },
+        {
+          id: 'reveal',
+          label: '在资源管理器中显示',
+          icon: ExternalLink,
+          onSelect: () => {
+            void window.trove.revealPath(menu.child.path)
+            setMenu(null)
+          }
+        }
+      ]
+    : []
 
   return (
     <div className="usage-overlay" onClick={onClose}>
@@ -128,9 +156,16 @@ export function UsagePanel({ rootPath, onClose }: UsagePanelProps) {
                   <button
                     key={child.path}
                     className={`usage-row ${child.isDirectory ? 'is-dir' : ''}`}
-                    onClick={() => drill(child)}
-                    disabled={!child.isDirectory}
-                    title={child.path}
+                    onClick={() => {
+                      if (child.isDirectory) drill(child)
+                    }}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      setMenu({ x: event.clientX, y: event.clientY, child })
+                    }}
+                    aria-disabled={!child.isDirectory}
+                    title={`${child.path}\n右键：打开所在位置`}
                   >
                     <span
                       className="usage-dot"
@@ -155,6 +190,10 @@ export function UsagePanel({ rootPath, onClose }: UsagePanelProps) {
           </>
         ) : null}
       </div>
+
+      {menu ? (
+        <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />
+      ) : null}
     </div>
   )
 }

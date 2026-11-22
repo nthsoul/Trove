@@ -49,6 +49,7 @@ import { cancelSearch, searchFiles } from './search'
 import {
   ensureGlobalIndex,
   ensureIndex,
+  getIndexStatus,
   invalidateIndexes,
   searchGlobalIndex,
   searchIndex,
@@ -453,6 +454,10 @@ function registerIpc(): void {
 
   ipcMain.handle('index:search-global', async (_event, filters: SearchFilters) => {
     return searchGlobalIndex(filters)
+  })
+
+  ipcMain.handle('index:status', async () => {
+    return getIndexStatus()
   })
 
   ipcMain.handle('fs:cancel-search', async (_event, id: string) => {
