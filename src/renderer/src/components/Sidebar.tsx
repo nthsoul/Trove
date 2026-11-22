@@ -62,6 +62,58 @@ export function Sidebar({
   return (
     <aside className="sidebar">
       <div className="sidebar-scroll">
+        <section className="side-section drives-section">
+          <div className="side-title">
+            <span>驱动器</span>
+            <button
+              className="side-mini-button"
+              onClick={onRefreshDrives}
+              aria-label="刷新驱动器"
+              data-tip="刷新驱动器"
+            >
+              <RefreshCw size={12} strokeWidth={1.8} />
+            </button>
+          </div>
+          <div className="drive-list">
+            {drives.map((drive) => {
+              const active = isInside(currentPath, drive.path)
+              const usage = driveUsage(drive)
+              return (
+                <button
+                  key={drive.path}
+                  className={`drive-item ${active ? 'active' : ''}`}
+                  onClick={() => onNavigate(drive.path)}
+                  title={drive.path}
+                >
+                  <div className="drive-head">
+                    <HardDrive size={15} strokeWidth={1.6} className="side-icon" />
+                    <span className="drive-label">{drive.label}</span>
+                    <span className="drive-letter">{drive.letter}</span>
+                  </div>
+                  {drive.total > 0 ? (
+                    <>
+                      <div className="drive-meter" aria-hidden="true">
+                        <span
+                          className={`drive-meter-fill ${usage > 0.94 ? 'critical' : ''}`}
+                          style={{ width: `${Math.max(2, usage * 100)}%` }}
+                        />
+                      </div>
+                      <div className="drive-meta">
+                        {formatBytes(drive.free)} 可用
+                        <span className="drive-dot">·</span>
+                        {formatBytes(drive.total)}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="drive-meta">容量未知</div>
+                  )}
+                </button>
+              )
+            })}
+            {drives.length === 0 ? <div className="side-empty">没有可用的驱动器</div> : null}
+          </div>
+        </section>
+
         <section
           className={`side-section pin-section ${dropActive ? 'drop-active' : ''}`}
           onDragOver={(event) => {
@@ -189,6 +241,8 @@ export function Sidebar({
           </div>
         </section>
 
+        
+
         <section className="side-section">
           <div className="side-title">
             <span>快速访问</span>
@@ -233,57 +287,7 @@ export function Sidebar({
           </section>
         ) : null}
 
-        <section className="side-section drives-section">
-          <div className="side-title">
-            <span>驱动器</span>
-            <button
-              className="side-mini-button"
-              onClick={onRefreshDrives}
-              aria-label="刷新驱动器"
-              data-tip="刷新驱动器"
-            >
-              <RefreshCw size={12} strokeWidth={1.8} />
-            </button>
-          </div>
-          <div className="drive-list">
-            {drives.map((drive) => {
-              const active = isInside(currentPath, drive.path)
-              const usage = driveUsage(drive)
-              return (
-                <button
-                  key={drive.path}
-                  className={`drive-item ${active ? 'active' : ''}`}
-                  onClick={() => onNavigate(drive.path)}
-                  title={drive.path}
-                >
-                  <div className="drive-head">
-                    <HardDrive size={15} strokeWidth={1.6} className="side-icon" />
-                    <span className="drive-label">{drive.label}</span>
-                    <span className="drive-letter">{drive.letter}</span>
-                  </div>
-                  {drive.total > 0 ? (
-                    <>
-                      <div className="drive-meter" aria-hidden="true">
-                        <span
-                          className={`drive-meter-fill ${usage > 0.94 ? 'critical' : ''}`}
-                          style={{ width: `${Math.max(2, usage * 100)}%` }}
-                        />
-                      </div>
-                      <div className="drive-meta">
-                        {formatBytes(drive.free)} 可用
-                        <span className="drive-dot">·</span>
-                        {formatBytes(drive.total)}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="drive-meta">容量未知</div>
-                  )}
-                </button>
-              )
-            })}
-            {drives.length === 0 ? <div className="side-empty">没有可用的驱动器</div> : null}
-          </div>
-        </section>
+        
       </div>
 
       <div className={`side-foot ${scanning ? 'is-scanning' : ''}`}>
