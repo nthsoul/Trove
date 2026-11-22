@@ -44,7 +44,14 @@ import {
   undoFileOperation
 } from './file-operations'
 import { cancelSearch, searchFiles } from './search'
-import { ensureIndex, invalidateIndexes, searchIndex } from './index-service'
+import {
+  ensureGlobalIndex,
+  ensureIndex,
+  invalidateIndexes,
+  searchGlobalIndex,
+  searchIndex,
+  startGlobalScan
+} from './index-service'
 import { recyclePath } from './trash'
 import { listFolderOpeners, openFolderWith } from './openers'
 import { DARK_TITLEBAR, LIGHT_TITLEBAR, WindowManager, resolveExistingPath } from './windows'
@@ -54,6 +61,19 @@ let settingsStore: SettingsStore
 const folderSizes = new FolderSizeService((info) => {
   windows?.broadcast('folder-size:update', info)
 })
+
+function applyAutoLaunch(enabled: boolean): void {
+  if (process.platform !== 'win32' || !app.isPackaged) return
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: enabled,
+      path: process.execPath,
+      args: []
+    })
+  } catch (error) {
+    console.error('[trove] could not update auto launch setting', error)
+  }
+}
 
 function parseCliPath(argv: string[]): string | null {
   for (let index = 0; index < argv.length; index += 1) {
@@ -384,12 +404,23 @@ function registerIpc(): void {
     return searchIndex(root, filters)
   })
 
+  ipcMain.handle('index:ensure-global', async (event, roots: string[]) => {
+    return ensureGlobalIndex(roots, (progress) => {
+      if (!event.sender.isDestroyed()) event.sender.send('index:progress', progress)
+    })
+  })
+
+  ipcMain.handle('index:search-global', async (_event, filters: SearchFilters) => {
+    return searchGlobalIndex(filters)
+  })
+
   ipcMain.handle('fs:cancel-search', async (_event, id: string) => {
     cancelSearch(id)
   })
 
   ipcMain.handle('app:settings:update', async (_event, patch: Partial<AppSettings>) => {
     const next = settingsStore.update(patch ?? {})
+    applyAutoLaunch(next.autoLaunch)
     windows.broadcast('settings:changed', next)
     return next
   })
@@ -468,6 +499,7 @@ function registerIpc(): void {
 async function start(): Promise<void> {
   settingsStore = new SettingsStore()
   await settingsStore.load()
+  applyAutoLaunch(settingsStore.get().autoLaunch)
   windows = new WindowManager(settingsStore)
 
   registerIpc()
@@ -485,6 +517,10 @@ async function start(): Promise<void> {
   const initial = cliPath ? resolveExistingPath(cliPath) : null
   registerTerminalIpc()
   windows.create(initial)
+  void enumerateDrives().then((drives) => {
+    // Build the search index silently while the user browses.
+    startGlobalScan(drives.map((drive) => drive.path))
+  })
 }
 
 const gotLock = app.requestSingleInstanceLock()

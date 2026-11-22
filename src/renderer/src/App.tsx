@@ -76,6 +76,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   view: 'details',
   detailsPane: true,
   showHidden: false,
+  autoLaunch: true,
   sort: { key: 'name', direction: 'asc' },
   pinnedFolders: [],
   recentFolders: [],
@@ -197,9 +198,7 @@ export default function App() {
   const [recursiveResultTab, setRecursiveResultTab] = useState<string | null>(null)
   const [recursiveSearching, setRecursiveSearching] = useState(false)
   const [searchRefresh, setSearchRefresh] = useState(0)
-  const [searchScope, setSearchScope] = useState<'current' | 'global'>(() =>
-    window.localStorage.getItem('trove.searchScope') === 'global' ? 'global' : 'current'
-  )
+  const [searchScope, setSearchScope] = useState<'current' | 'global'>('current')
   const [clipboardState, setClipboardState] = useState<{
     mode: 'copy' | 'cut'
     paths: string[]
@@ -555,7 +554,10 @@ export default function App() {
       }
       inFlight = true
       try {
-        const result = await window.trove.searchIndex(searchRoot, filters)
+        const result =
+          searchScope === 'global'
+            ? await window.trove.searchGlobalIndex(filters)
+            : await window.trove.searchIndex(searchRoot, filters)
         if (cancelled) return
         setRecursiveResults(result.entries)
         setRecursiveResultTab(activeTab.id)
@@ -574,9 +576,19 @@ export default function App() {
       }
     }
 
-    void window.trove.ensureIndex(searchRoot)
+    const roots = drives.map((drive) => drive.path)
+    if (searchScope === 'global') {
+      void window.trove.ensureGlobalIndex(roots)
+    } else {
+      void window.trove.ensureIndex(searchRoot)
+    }
     const offProgress = window.trove.onIndexProgress((progress) => {
-      if (progress.root.toLowerCase() === searchRoot.toLowerCase()) void run()
+      if (
+        searchScope === 'global' ||
+        progress.root.toLowerCase() === searchRoot.toLowerCase()
+      ) {
+        void run()
+      }
     })
     const timer = window.setTimeout(() => void run(), 120)
     return () => {
@@ -585,18 +597,19 @@ export default function App() {
       offProgress()
       setRecursiveSearching(false)
     }
-  }, [activeTab.id, query, searchRefresh, searchRoot, showToast])
+  }, [activeTab.id, drives, query, searchRefresh, searchRoot, searchScope, showToast])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      if (searchRoot) void window.trove.ensureIndex(searchRoot)
+      if (searchScope === 'global') {
+        void window.trove.ensureGlobalIndex(drives.map((drive) => drive.path))
+      } else if (searchRoot) {
+        void window.trove.ensureIndex(searchRoot)
+      }
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [searchRoot])
+  }, [drives, searchRoot, searchScope])
 
-  useEffect(() => {
-    window.localStorage.setItem('trove.searchScope', searchScope)
-  }, [searchScope])
 
   useEffect(() => {
     if (!recursiveResults) return

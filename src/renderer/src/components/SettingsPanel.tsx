@@ -132,6 +132,21 @@ export function SettingsPanel({ settings, version, onUpdate, onClose }: Settings
       </section>
 
       <section className="settings-section">
+        <div className="settings-label">启动</div>
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-title">开机自启动</div>
+            <div className="settings-row-desc">登录 Windows 后自动启动 Trove，默认开启。</div>
+          </div>
+          <Switch
+            checked={settings.autoLaunch}
+            onChange={(checked) => onUpdate({ autoLaunch: checked })}
+            label="开机自启动"
+          />
+        </div>
+      </section>
+
+      <section className="settings-section">
         <div className="settings-label">大小统计</div>
         <div className="settings-note">
           文件夹大小会在进入文件夹时自动统计，并显示在“大小”列。统计结果会缓存 5

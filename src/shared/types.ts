@@ -13,6 +13,7 @@ export interface AppSettings {
   view: ViewMode
   detailsPane: boolean
   showHidden: boolean
+  autoLaunch: boolean
   sort: SortState
   pinnedFolders: string[]
   recentFolders: string[]
@@ -274,6 +275,8 @@ export interface TroveApi {
   onSearchProgress(callback: (progress: SearchProgress) => void): () => void
   ensureIndex(root: string): Promise<IndexProgress>
   searchIndex(root: string, filters: SearchFilters): Promise<IndexSearchResult>
+  ensureGlobalIndex(roots: string[]): Promise<IndexProgress[]>
+  searchGlobalIndex(filters: SearchFilters): Promise<IndexSearchResult>
   onIndexProgress(callback: (progress: IndexProgress) => void): () => void
   createTerminal(cwd: string, cols: number, rows: number): Promise<string>
   writeTerminal(id: string, data: string): void

@@ -5,6 +5,7 @@ const defaultSettings: AppSettings = {
   view: 'details',
   detailsPane: true,
   showHidden: false,
+  autoLaunch: true,
   sort: { key: 'name', direction: 'asc' },
   pinnedFolders: [],
   recentFolders: [],
@@ -32,6 +33,7 @@ export function normalizeSettings(value: unknown): AppSettings {
     view: input.view === 'grid' ? 'grid' : 'details',
     detailsPane: typeof input.detailsPane === 'boolean' ? input.detailsPane : true,
     showHidden: typeof input.showHidden === 'boolean' ? input.showHidden : false,
+    autoLaunch: typeof input.autoLaunch === 'boolean' ? input.autoLaunch : true,
     sort: {
       key: sort && isSortKey(sort.key) ? sort.key : 'name',
       direction:

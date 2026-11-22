@@ -1,5 +1,5 @@
 import { promises as fs } from 'node:fs'
-import { extname, join, resolve } from 'node:path'
+import { dirname, extname, join, resolve } from 'node:path'
 import type {
   FsEntry,
   IndexProgress,
@@ -17,9 +17,12 @@ interface IndexState {
   listeners: Set<(progress: IndexProgress) => void>
   startedAt: number
   finishedAt: number
+  dirBytes: Map<string, number>
+  dirEntries: Map<string, FsEntry>
 }
 
 const indexes = new Map<string, IndexState>()
+const globalRoots = new Set<string>()
 const MAX_ENTRIES = 300000
 const CACHE_TTL = 1000 * 60 * 10
 
@@ -77,6 +80,22 @@ async function scan(root: string, state: IndexState): Promise<void> {
           birthtimeMs: stats.birthtimeMs,
           ext: dirent.isDirectory() ? '' : extname(dirent.name).toLowerCase()
         })
+        if (dirent.isDirectory()) {
+          state.dirEntries.set(fullPath, state.entries[state.entries.length - 1])
+        }
+        if (!dirent.isDirectory()) {
+          const fileSize = stats.size
+          let parent = directory
+          while (parent.toLowerCase().startsWith(state.root.toLowerCase())) {
+            const nextBytes = (state.dirBytes.get(parent) ?? 0) + fileSize
+            state.dirBytes.set(parent, nextBytes)
+            const directoryEntry = state.dirEntries.get(parent)
+            if (directoryEntry) directoryEntry.size = nextBytes
+            const next = dirname(parent)
+            if (next === parent) break
+            parent = next
+          }
+        }
         if (dirent.isDirectory()) queue.push(fullPath)
         if (Date.now() - lastEmit > 180) {
           lastEmit = Date.now()
@@ -85,6 +104,9 @@ async function scan(root: string, state: IndexState): Promise<void> {
       }
     }
   } finally {
+    for (const entry of state.entries) {
+      if (entry.isDirectory) entry.size = state.dirBytes.get(entry.path) ?? 0
+    }
     state.scanning = false
     state.finishedAt = Date.now()
     emit(state, true)
@@ -131,7 +153,9 @@ export function ensureIndex(
     truncated: false,
     listeners: new Set([listener]),
     startedAt: Date.now(),
-    finishedAt: 0
+    finishedAt: 0,
+    dirBytes: new Map(),
+    dirEntries: new Map()
   }
   indexes.set(key, state)
   const progress: IndexProgress = {
@@ -168,6 +192,51 @@ export function searchIndex(
   return {
     entries: matched.slice(0, limit).map((item) => item.entry),
     ready: !state.scanning
+  }
+}
+
+export function ensureGlobalIndex(
+  roots: string[],
+  listener: (progress: IndexProgress) => void
+): IndexProgress[] {
+  return roots
+    .filter(Boolean)
+    .map((root) => {
+      globalRoots.add(resolve(root).toLowerCase())
+      return ensureIndex(root, listener)
+    })
+}
+
+export function startGlobalScan(roots: string[]): void {
+  ensureGlobalIndex(roots, () => undefined)
+}
+
+export function searchGlobalIndex(
+  filters: SearchFilters,
+  limit = 2000
+): IndexSearchResult {
+  const matched: Array<{ entry: FsEntry; score: number }> = []
+  let ready = true
+  for (const root of globalRoots) {
+    const state = indexes.get(root)
+    if (!state) continue
+    if (state.scanning) ready = false
+    for (const entry of state.entries) {
+      if (!matchesFilters(entry, filters)) continue
+      const score =
+        filters.terms.length === 0
+          ? 0
+          : filters.terms.reduce((sum, term) => sum + (fuzzyScore(entry.name, term) ?? 0), 0)
+      matched.push({ entry, score })
+    }
+  }
+  matched.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score
+    return a.entry.name.localeCompare(b.entry.name)
+  })
+  return {
+    entries: matched.slice(0, limit).map((item) => item.entry),
+    ready
   }
 }
 

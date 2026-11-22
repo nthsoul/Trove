@@ -81,6 +81,10 @@ const api: TroveApi = {
   ensureIndex: (root) => ipcRenderer.invoke('index:ensure', root) as Promise<IndexProgress>,
   searchIndex: (root, filters) =>
     ipcRenderer.invoke('index:search', root, filters) as Promise<IndexSearchResult>,
+  ensureGlobalIndex: (roots) =>
+    ipcRenderer.invoke('index:ensure-global', roots) as Promise<IndexProgress[]>,
+  searchGlobalIndex: (filters) =>
+    ipcRenderer.invoke('index:search-global', filters) as Promise<IndexSearchResult>,
   onIndexProgress: (callback) => subscribe<IndexProgress>('index:progress', callback),
   createTerminal: (cwd, cols, rows) =>
     ipcRenderer.invoke('terminal:create', cwd, cols, rows) as Promise<string>,
