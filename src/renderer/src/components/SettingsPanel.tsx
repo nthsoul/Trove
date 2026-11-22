@@ -158,9 +158,6 @@ export function SettingsPanel({
 
       <section className="settings-section">
         <div className="settings-label">磁盘空间提醒</div>
-        <div className="settings-note">
-          剩余空间低于阈值时提醒；每个磁盘独立设置，默认 10 GB，填 0 关闭该磁盘提醒。
-        </div>
         <div className="disk-threshold-list">
           {drives.map((drive) => {
             const value = settings.diskThresholds[drive.letter] ?? 10
@@ -226,14 +223,6 @@ export function SettingsPanel({
               </div>
             )
           })}
-        </div>
-      </section>
-
-      <section className="settings-section">
-        <div className="settings-label">大小统计</div>
-        <div className="settings-note">
-          文件夹大小会在进入文件夹时自动统计，并显示在“大小”列。统计结果会缓存 5
-          分钟；按 F5 可重新统计。
         </div>
       </section>
 
