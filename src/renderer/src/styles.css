@@ -4850,3 +4850,41 @@ button:not(:disabled) {
   color: var(--faint);
   opacity: 0.22;
 }
+
+.about-highlights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.about-feature {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--canvas) 72%, transparent);
+}
+
+.about-feature-icon {
+  flex: 0 0 13px;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.about-feature-title {
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.about-feature-desc {
+  margin-top: 2px;
+  color: var(--faint);
+  font-size: 9.5px;
+  line-height: 1.45;
+}

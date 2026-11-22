@@ -1,9 +1,15 @@
 import {
+  Columns2,
   ExternalLink,
   Minus,
   Monitor,
   Moon,
+  PieChart,
+  Pin,
   Plus,
+  Search,
+  ShieldCheck,
+  SquareTerminal,
   Sun
 } from 'lucide-react'
 import type { AppSettings, DriveInfo, ThemeMode } from '../../../shared/types'
@@ -258,6 +264,50 @@ export function SettingsPanel({
             界面设计参考
             <ExternalLink size={12} strokeWidth={1.8} />
           </button>
+        </div>
+        <div className="about-highlights">
+          <div className="about-feature">
+            <Search size={13} strokeWidth={1.8} className="about-feature-icon" />
+            <div>
+              <div className="about-feature-title">即输即搜</div>
+              <div className="about-feature-desc">启动后台预扫描，当前目录和全盘都能快速查。</div>
+            </div>
+          </div>
+          <div className="about-feature">
+            <Columns2 size={13} strokeWidth={1.8} className="about-feature-icon" />
+            <div>
+              <div className="about-feature-title">单窗口多标签</div>
+              <div className="about-feature-desc">标签独立目录与历史，支持固定和双栏分屏。</div>
+            </div>
+          </div>
+          <div className="about-feature">
+            <SquareTerminal size={13} strokeWidth={1.8} className="about-feature-icon" />
+            <div>
+              <div className="about-feature-title">内置终端</div>
+              <div className="about-feature-desc">每个标签独立 PowerShell，不离开窗口就能操作。</div>
+            </div>
+          </div>
+          <div className="about-feature">
+            <PieChart size={13} strokeWidth={1.8} className="about-feature-icon" />
+            <div>
+              <div className="about-feature-title">空间一目了然</div>
+              <div className="about-feature-desc">磁盘占用无限层级下钻，并支持空间不足提醒。</div>
+            </div>
+          </div>
+          <div className="about-feature">
+            <Pin size={13} strokeWidth={1.8} className="about-feature-icon" />
+            <div>
+              <div className="about-feature-title">快速访问</div>
+              <div className="about-feature-desc">常用文件和文件夹随时可取，标签也能固定。</div>
+            </div>
+          </div>
+          <div className="about-feature">
+            <ShieldCheck size={13} strokeWidth={1.8} className="about-feature-icon" />
+            <div>
+              <div className="about-feature-title">本地优先</div>
+              <div className="about-feature-desc">不上传文件名、路径或内容，所有操作在本机完成。</div>
+            </div>
+          </div>
         </div>
         <div className="about-note">完全本地运行，不上传文件名、路径或任何内容。</div>
       </section>
