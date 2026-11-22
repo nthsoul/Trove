@@ -1,10 +1,13 @@
 import { promises as fs } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { DiskUsageNode, DiskUsageResult } from '../shared/types'
+import { getIndexedUsage } from './index-service'
 
 const MAX_USAGE_NODES = 60000
 
 export async function scanDiskUsage(rootPath: string): Promise<DiskUsageResult> {
+  const indexed = getIndexedUsage(rootPath)
+  if (indexed) return indexed
   let totalFiles = 0
   let totalFolders = 0
   let visited = 0

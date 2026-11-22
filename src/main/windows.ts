@@ -28,16 +28,29 @@ function appIconPath(): string | undefined {
 export class WindowManager {
   private readonly windows = new Map<number, ManagedWindow>()
   private readonly settings: SettingsStore
+  private quitting = false
 
   constructor(settings: SettingsStore) {
     this.settings = settings
+  }
+
+  allowClose(): void {
+    this.quitting = true
+  }
+
+  show(): void {
+    const existing = this.getAll()[0]
+    if (!existing) return
+    if (existing.isMinimized()) existing.restore()
+    existing.show()
+    existing.focus()
   }
 
   get count(): number {
     return this.windows.size
   }
 
-  create(initialPath?: string | null): BrowserWindow {
+  create(initialPath?: string | null, hiddenStart = false): BrowserWindow {
     const existing = this.getAll()[0]
     if (existing) {
       if (existing.isMinimized()) existing.restore()
@@ -92,6 +105,7 @@ export class WindowManager {
     this.windows.set(window.id, managed)
 
     window.on('ready-to-show', () => {
+      if (hiddenStart) return
       window.show()
       window.focus()
     })
@@ -102,12 +116,16 @@ export class WindowManager {
     window.on('leave-full-screen', () => this.sendState(window))
     window.on('focus', () => this.sendState(window))
 
-    window.on('close', () => {
+    window.on('close', (event) => {
       if (!window.isDestroyed() && !window.isMinimized() && !window.isMaximized()) {
         const bounds = window.getNormalBounds()
         if (bounds.width >= 1080 && bounds.height >= 620) {
           this.settings.update({ windowBounds: { width: bounds.width, height: bounds.height } })
         }
+      }
+      if (!this.quitting) {
+        event.preventDefault()
+        window.hide()
       }
     })
 

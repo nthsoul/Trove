@@ -1,6 +1,8 @@
 import { promises as fs } from 'node:fs'
-import { dirname, extname, join, resolve } from 'node:path'
+import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 import type {
+  DiskUsageNode,
+  DiskUsageResult,
   FsEntry,
   IndexProgress,
   IndexSearchResult,
@@ -192,6 +194,73 @@ export function searchIndex(
   return {
     entries: matched.slice(0, limit).map((item) => item.entry),
     ready: !state.scanning
+  }
+}
+
+export function getIndexedUsage(rootPath: string): DiskUsageResult | null {
+  const normalized = resolve(rootPath)
+  const lower = normalized.toLowerCase()
+  let selected: IndexState | null = null
+  for (const state of indexes.values()) {
+    if (!lower.startsWith(state.root.toLowerCase())) continue
+    if (!selected || state.root.length > selected.root.length) selected = state
+  }
+  if (!selected || selected.entries.length === 0) return null
+
+  const rootNode: DiskUsageNode = {
+    name: basename(normalized) || normalized,
+    path: normalized,
+    size: selected.dirBytes.get(normalized) ?? 0,
+    isDirectory: true,
+    children: []
+  }
+  const nodes = new Map<string, DiskUsageNode>([[normalized, rootNode]])
+  let totalFiles = 0
+  let totalFolders = 0
+
+  for (const entry of selected.entries) {
+    if (!entry.path.toLowerCase().startsWith(lower)) continue
+    const rel = relative(normalized, entry.path)
+    if (!rel || rel.startsWith('..')) continue
+    const parts = rel.split(/[\\/]/).filter(Boolean)
+    if (entry.isDirectory) totalFolders += 1
+    else totalFiles += 1
+    if (parts.length > 2) continue
+    let parent = rootNode
+    let currentPath = normalized
+    for (let index = 0; index < parts.length; index += 1) {
+      currentPath = join(currentPath, parts[index])
+      let node = nodes.get(currentPath)
+      if (!node) {
+        node = {
+          name: parts[index],
+          path: currentPath,
+          size: 0,
+          isDirectory: index < parts.length - 1 || entry.isDirectory,
+          children: index < parts.length - 1 || entry.isDirectory ? [] : undefined
+        }
+        nodes.set(currentPath, node)
+        parent.children?.push(node)
+      }
+      if (index === parts.length - 1) {
+        node.size = entry.size
+        if (entry.isDirectory) {
+          node.isDirectory = true
+          node.children = node.children ?? []
+        }
+      }
+      parent = node
+    }
+  }
+
+  rootNode.children?.sort((a, b) => b.size - a.size)
+  for (const node of nodes.values()) node.children?.sort((a, b) => b.size - a.size)
+  return {
+    root: rootNode,
+    totalBytes: rootNode.size || (selected.dirBytes.get(normalized) ?? 0),
+    totalFiles,
+    totalFolders,
+    truncated: selected.truncated
   }
 }
 

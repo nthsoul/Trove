@@ -4,8 +4,10 @@ import {
   clipboard,
   ipcMain,
   Menu,
+  nativeImage,
   nativeTheme,
-  shell
+  shell,
+  Tray
 } from 'electron'
 import { existsSync, promises as fs } from 'node:fs'
 import { basename, dirname, isAbsolute, join } from 'node:path'
@@ -58,6 +60,7 @@ import { DARK_TITLEBAR, LIGHT_TITLEBAR, WindowManager, resolveExistingPath } fro
 
 let windows: WindowManager
 let settingsStore: SettingsStore
+let tray: Tray | null = null
 const folderSizes = new FolderSizeService((info) => {
   windows?.broadcast('folder-size:update', info)
 })
@@ -68,10 +71,48 @@ function applyAutoLaunch(enabled: boolean): void {
     app.setLoginItemSettings({
       openAtLogin: enabled,
       path: process.execPath,
-      args: []
+      args: enabled ? ['--autostart'] : []
     })
   } catch (error) {
     console.error('[trove] could not update auto launch setting', error)
+  }
+}
+
+function trayIconPath(): string | undefined {
+  const candidate = app.isPackaged
+    ? join(process.resourcesPath, 'icon.ico')
+    : join(app.getAppPath(), 'build', 'icon.ico')
+  return existsSync(candidate) ? candidate : undefined
+}
+
+function createTray(): void {
+  if (tray) return
+  const iconPath = trayIconPath()
+  try {
+    const image = iconPath ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty()
+    tray = new Tray(image)
+    tray.setToolTip('Trove')
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        {
+          label: '打开 Trove',
+          click: () => windows?.show()
+        },
+        { type: 'separator' },
+        {
+          label: '退出 Trove',
+          click: () => {
+            windows?.allowClose()
+            app.quit()
+          }
+        }
+      ])
+    )
+    tray.on('click', () => windows?.show())
+    tray.on('double-click', () => windows?.show())
+  } catch (error) {
+    console.error('[trove] could not create tray icon', error)
+    tray = null
   }
 }
 
@@ -516,7 +557,10 @@ async function start(): Promise<void> {
   const cliPath = parseCliPath(process.argv)
   const initial = cliPath ? resolveExistingPath(cliPath) : null
   registerTerminalIpc()
-  windows.create(initial)
+  const startHidden =
+    process.argv.includes('--autostart') && settingsStore.get().autoLaunch
+  windows.create(initial, startHidden)
+  createTray()
   void enumerateDrives().then((drives) => {
     // Build the search index silently while the user browses.
     startGlobalScan(drives.map((drive) => drive.path))
@@ -546,11 +590,12 @@ if (!gotLock) {
   })
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit()
+    // The main window hides to the tray; quitting is explicit from the tray.
   })
 
   let quitting = false
   app.on('before-quit', (event) => {
+    windows?.allowClose()
     if (quitting) return
     event.preventDefault()
     quitting = true

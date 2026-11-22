@@ -1,8 +1,10 @@
 import {
+  ExternalLink,
+  Minus,
   Monitor,
   Moon,
-  Sun,
-  ExternalLink
+  Plus,
+  Sun
 } from 'lucide-react'
 import type { AppSettings, DriveInfo, ThemeMode } from '../../../shared/types'
 import { formatBytes } from '../lib/format'
@@ -172,7 +174,22 @@ export function SettingsPanel({
                     可用 {formatBytes(drive.free)} / {formatBytes(drive.total)}
                   </div>
                 </div>
-                <label className="disk-threshold-input">
+                <div className="disk-threshold-input">
+                  <button
+                    type="button"
+                    className="disk-threshold-step"
+                    aria-label={`减少 ${drive.letter} 阈值`}
+                    onClick={() =>
+                      onUpdate({
+                        diskThresholds: {
+                          ...settings.diskThresholds,
+                          [drive.letter]: Math.max(0, value - 1)
+                        }
+                      })
+                    }
+                  >
+                    <Minus size={11} strokeWidth={2} />
+                  </button>
                   <input
                     type="number"
                     min={0}
@@ -189,8 +206,23 @@ export function SettingsPanel({
                     }}
                     aria-label={`${drive.letter} 磁盘提醒阈值 GB`}
                   />
-                  <span>GB</span>
-                </label>
+                  <span className="disk-threshold-unit">GB</span>
+                  <button
+                    type="button"
+                    className="disk-threshold-step"
+                    aria-label={`增加 ${drive.letter} 阈值`}
+                    onClick={() =>
+                      onUpdate({
+                        diskThresholds: {
+                          ...settings.diskThresholds,
+                          [drive.letter]: Math.min(1000000, value + 1)
+                        }
+                      })
+                    }
+                  >
+                    <Plus size={11} strokeWidth={2} />
+                  </button>
+                </div>
               </div>
             )
           })}
