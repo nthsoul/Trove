@@ -226,6 +226,7 @@ export default function App() {
   const [addressToken, setAddressToken] = useState(0)
   const workspaceRef = useRef<HTMLDivElement>(null)
   const diskWarnedRef = useRef<Set<string>>(new Set())
+  const openNewTabRef = useRef<((target?: string) => void) | null>(null)
 
   const activeTabIdRef = useRef(activeTabId)
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0]
@@ -493,7 +494,6 @@ export default function App() {
   const query = activeTab.query
   const history = activeTab.history
   const historyIndex = activeTab.historyIndex
-  const activeTabPinned = pinnedTabIds.has(activeTab.id)
   const displayPath = pendingPath ?? listing?.path ?? errorPath ?? ''
   const currentPath = displayPath || activeTab.path
 
@@ -711,25 +711,25 @@ export default function App() {
     (target: string): void => {
       if (!target) return
       if (pinnedTabIds.has(activeTab.id) && !samePath(target, displayPath)) {
-        showToast('标签页已固定，不能切换路径')
+        openNewTabRef.current?.(target)
         return
       }
       void loadPath(activeTab.id, target, { historyMode: 'push' })
     },
-    [activeTab.id, displayPath, loadPath, pinnedTabIds, showToast]
+    [activeTab.id, displayPath, loadPath, pinnedTabIds]
   )
 
   const goHistory = useCallback(
     (nextIndex: number): void => {
-      if (pinnedTabIds.has(activeTab.id)) {
-        showToast('标签页已固定，不能切换路径')
-        return
-      }
       const target = activeTab.history[nextIndex]
       if (!target) return
+      if (pinnedTabIds.has(activeTab.id)) {
+        openNewTabRef.current?.(target)
+        return
+      }
       void loadPath(activeTab.id, target, { historyMode: 'none', historyIndex: nextIndex })
     },
-    [activeTab.history, activeTab.id, loadPath, pinnedTabIds, showToast]
+    [activeTab.history, activeTab.id, loadPath, pinnedTabIds]
   )
 
   const goUp = useCallback((): void => {
@@ -760,6 +760,7 @@ export default function App() {
     },
     [activeTab, homePath, loadPath]
   )
+  openNewTabRef.current = openNewTab
 
   const duplicateTab = useCallback(
     (tabId: string): void => {
@@ -1878,11 +1879,9 @@ export default function App() {
         <main className={`content ${terminalOpen ? 'with-terminal' : ''}`}>
           <CommandBar
             path={displayPath}
-            canGoBack={!activeTabPinned && historyIndex > 0}
-            canGoForward={
-              !activeTabPinned && historyIndex >= 0 && historyIndex < history.length - 1
-            }
-            canGoUp={!activeTabPinned && Boolean(listing?.parent ?? dirnamePath(displayPath))}
+            canGoBack={historyIndex > 0}
+            canGoForward={historyIndex >= 0 && historyIndex < history.length - 1}
+            canGoUp={Boolean(listing?.parent ?? dirnamePath(displayPath))}
             loading={loading}
             query={query}
             view={settings.view}
