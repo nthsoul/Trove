@@ -33,11 +33,34 @@ interface DetailsPaneProps {
   onCopyPath: (path: string) => void
 }
 
-function MetaRow({ label, children }: { label: string; children: ReactNode }) {
+function MetaRow({
+  label,
+  children,
+  stacked = false
+}: {
+  label: string
+  children: ReactNode
+  stacked?: boolean
+}) {
   return (
-    <div className="meta-row">
+    <div className={`meta-row ${stacked ? 'is-stacked' : ''}`}>
       <span className="meta-label">{label}</span>
       <span className="meta-value">{children}</span>
+    </div>
+  )
+}
+
+function PathBlock({ path, onCopy }: { path: string; onCopy: (path: string) => void }) {
+  return (
+    <div className="details-path-block">
+      <span className="details-path-label">路径</span>
+      <button
+        className="path-link"
+        onClick={() => onCopy(path)}
+        title={`${path}\n点击复制`}
+      >
+        {path || '—'}
+      </button>
     </div>
   )
 }
@@ -186,6 +209,8 @@ export function DetailsPane({
             </button>
           </div>
 
+          <PathBlock path={single.path} onCopy={onCopyPath} />
+
           <div className="meta-section">
             <MetaRow label="类型">{fileType(single)}</MetaRow>
             <MetaRow label="大小">
@@ -208,15 +233,6 @@ export function DetailsPane({
             <MetaRow label="创建时间">{formatFullDate(single.birthtimeMs)}</MetaRow>
             <MetaRow label="扩展名">
               {single.isDirectory ? '—' : single.ext ? single.ext.slice(1).toUpperCase() : '—'}
-            </MetaRow>
-            <MetaRow label="位置">
-              <button
-                className="path-link"
-                onClick={() => onCopyPath(single.path)}
-                title={`${single.path}\n点击复制`}
-              >
-                {single.path}
-              </button>
             </MetaRow>
           </div>
         </div>
@@ -292,16 +308,9 @@ export function DetailsPane({
             </div>
           ) : null}
 
+          <PathBlock path={listing?.path ?? ''} onCopy={onCopyPath} />
+
           <div className="meta-section">
-            <MetaRow label="位置">
-              <button
-                className="path-link"
-                onClick={() => onCopyPath(listing?.path ?? '')}
-                title={listing?.path}
-              >
-                {listing?.path || '—'}
-              </button>
-            </MetaRow>
             <MetaRow label="提示">
               选择文件或文件夹查看大小、日期与完整路径。
             </MetaRow>

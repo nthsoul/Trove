@@ -4909,3 +4909,45 @@ button:not(:disabled) {
   font-size: 10.5px;
   line-height: 1.5;
 }
+
+.meta-row.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding-top: 7px;
+}
+
+.meta-row.is-stacked .meta-label {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+
+.meta-row.is-stacked .path-link {
+  font-size: 10.5px;
+  line-height: 1.55;
+  white-space: normal;
+  word-break: break-all;
+}
+
+.details-path-block {
+  margin-top: 15px;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--canvas) 72%, transparent);
+}
+
+.details-path-label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--faint);
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+}
+
+.details-path-block .path-link {
+  padding: 0;
+  font-size: 10.5px;
+  line-height: 1.55;
+  white-space: normal;
+  word-break: break-all;
+}
