@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { DiskUsageNode, DiskUsageResult } from '../shared/types'
 import { getIndexedUsage } from './index-service'
+import { isNetworkPath } from './fs-service'
 
 const MAX_USAGE_NODES = 60000
 const usageSnapshots = new Map<string, DiskUsageResult>()
@@ -14,6 +15,9 @@ export async function scanDiskUsage(
   rootPath: string,
   forceLive = false
 ): Promise<DiskUsageResult> {
+  if (isNetworkPath(rootPath)) {
+    throw new Error('网络磁盘不参与扫描。')
+  }
   const key = usageKey(rootPath)
   if (!forceLive) {
     const indexed = getIndexedUsage(rootPath)

@@ -17,6 +17,7 @@ interface ManagedWindow {
 }
 
 let windowSequence = 0
+const UI_ZOOM_FACTOR = 1.08
 
 function appIconPath(): string | undefined {
   const candidate = app.isPackaged
@@ -103,6 +104,10 @@ export class WindowManager {
       initialPath: initialPath ?? null
     }
     this.windows.set(window.id, managed)
+    window.webContents.setZoomFactor(UI_ZOOM_FACTOR)
+    window.webContents.on('did-finish-load', () => {
+      window.webContents.setZoomFactor(UI_ZOOM_FACTOR)
+    })
 
     window.on('ready-to-show', () => {
       if (hiddenStart) return

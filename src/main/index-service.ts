@@ -10,6 +10,7 @@ import type {
   SearchFilters
 } from '../shared/types'
 import { fuzzyScore, matchesFilters } from './search'
+import { isNetworkPath } from './fs-service'
 
 interface IndexState {
   root: string
@@ -121,6 +122,9 @@ export function ensureIndex(
   listener: (progress: IndexProgress) => void
 ): IndexProgress {
   const normalized = resolve(root)
+  if (isNetworkPath(normalized)) {
+    return { root: normalized, scanned: 0, indexed: 0, done: true, truncated: false }
+  }
   const key = keyFor(normalized)
   const existing = indexes.get(key)
   if (existing) {
@@ -177,6 +181,7 @@ export function searchIndex(
   filters: SearchFilters,
   limit = 2000
 ): IndexSearchResult {
+  if (isNetworkPath(root)) return { entries: [], ready: true }
   const state = indexes.get(keyFor(root))
   if (!state) return { entries: [], ready: false }
   const matched: Array<{ entry: FsEntry; score: number }> = []
@@ -274,6 +279,7 @@ export function ensureGlobalIndex(
 ): IndexProgress[] {
   return roots
     .filter(Boolean)
+    .filter((root) => !isNetworkPath(resolve(root)))
     .map((root) => {
       globalRoots.add(resolve(root).toLowerCase())
       return ensureIndex(root, listener)

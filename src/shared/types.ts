@@ -66,6 +66,7 @@ export interface DriveInfo {
   total: number
   free: number
   isSystem: boolean
+  isNetwork: boolean
 }
 
 export interface QuickAccessItem {

@@ -31,6 +31,7 @@ import {
   getFileIcon,
   getThumbnail,
   isRootPath,
+  isNetworkPath,
   listDirectory,
   normalizeInputPath,
   primeDriveLabels
@@ -263,6 +264,9 @@ function registerIpc(): void {
     if (typeof target !== 'string' || !isAbsolute(target)) {
       return { status: 'error', message: '路径无效。' }
     }
+    if (isNetworkPath(target)) {
+      return { status: 'error', message: '网络磁盘不参与扫描。' }
+    }
     return folderSizes.request(target)
   })
 
@@ -443,6 +447,9 @@ function registerIpc(): void {
     recursive: boolean,
     id: string
   ) => {
+    if (isNetworkPath(root)) {
+      throw new Error('网络磁盘不参与搜索。')
+    }
     return searchFiles(root, filters, recursive, id, (progress) => {
       if (!event.sender.isDestroyed()) event.sender.send('search:progress', progress)
     })
@@ -579,8 +586,8 @@ async function start(): Promise<void> {
   windows.create(initial, startHidden)
   createTray()
   void enumerateDrives().then((drives) => {
-    // Build the search index silently while the user browses.
-    startGlobalScan(drives.map((drive) => drive.path))
+    // Build the search index silently while the user browses; network drives are excluded.
+    startGlobalScan(drives.filter((drive) => !drive.isNetwork).map((drive) => drive.path))
   })
 }
 

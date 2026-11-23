@@ -3,10 +3,39 @@ import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join, parse, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
+import koffi from 'koffi'
 import type { DirListing, DriveInfo, FsEntry } from '../shared/types'
 import { readWindowsAttributes } from './windows-attributes'
 
 const execFileAsync = promisify(execFile)
+
+let getDriveTypeFn: ((root: string) => number) | null = null
+let driveTypeReady = false
+
+function initializeDriveType(): void {
+  if (driveTypeReady) return
+  driveTypeReady = true
+  if (process.platform !== 'win32') return
+  try {
+    const kernel32 = koffi.load('kernel32.dll')
+    getDriveTypeFn = kernel32.func('uint32 __stdcall GetDriveTypeW(str16 root)')
+  } catch (error) {
+    console.error('[trove] could not initialize GetDriveTypeW', error)
+  }
+}
+
+export function isNetworkPath(target: string): boolean {
+  if (process.platform !== 'win32' || !target) return false
+  if (/^[\\/]{2}/.test(target)) return true
+  if (!/^[a-zA-Z]:[\\/]/.test(target)) return false
+  initializeDriveType()
+  if (!getDriveTypeFn) return false
+  try {
+    return getDriveTypeFn(`${target.slice(0, 1).toUpperCase()}:\\`) === 4
+  } catch {
+    return false
+  }
+}
 
 const ICON_EXTENSIONS = new Set([
   '.exe',
@@ -277,7 +306,8 @@ export async function enumerateDrives(): Promise<DriveInfo[]> {
         label: '文件系统',
         total: 0,
         free: 0,
-        isSystem: true
+        isSystem: true,
+        isNetwork: false
       }
     ]
   }
@@ -309,7 +339,8 @@ export async function enumerateDrives(): Promise<DriveInfo[]> {
           label: meta?.label ?? driveLabel(letter, undefined, undefined),
           total: Number.isFinite(total) ? total : 0,
           free: Number.isFinite(free) ? Math.max(0, free) : 0,
-          isSystem: letter === 'C:'
+          isSystem: letter === 'C:',
+          isNetwork: isNetworkPath(root)
         }
       } catch {
         return null

@@ -639,7 +639,7 @@ export default function App() {
       }
     }
 
-    const roots = drives.map((drive) => drive.path)
+    const roots = drives.filter((drive) => !drive.isNetwork).map((drive) => drive.path)
     if (searchScope === 'global') {
       void window.trove.ensureGlobalIndex(roots)
     } else {
@@ -665,7 +665,9 @@ export default function App() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (searchScope === 'global') {
-        void window.trove.ensureGlobalIndex(drives.map((drive) => drive.path))
+        void window.trove.ensureGlobalIndex(
+          drives.filter((drive) => !drive.isNetwork).map((drive) => drive.path)
+        )
       } else if (searchRoot) {
         void window.trove.ensureIndex(searchRoot)
       }
