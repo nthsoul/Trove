@@ -7,6 +7,7 @@ const defaultSettings: AppSettings = {
   showHidden: false,
   autoLaunch: true,
   diskThresholds: {},
+  hiddenDrives: [],
   sort: { key: 'name', direction: 'asc' },
   pinnedFolders: [],
   recentFolders: [],
@@ -46,6 +47,15 @@ export function normalizeSettings(value: unknown): AppSettings {
     showHidden: typeof input.showHidden === 'boolean' ? input.showHidden : false,
     autoLaunch: typeof input.autoLaunch === 'boolean' ? input.autoLaunch : true,
     diskThresholds: normalizeDiskThresholds(input.diskThresholds),
+    hiddenDrives: Array.isArray(input.hiddenDrives)
+      ? Array.from(
+          new Set(
+            input.hiddenDrives.filter(
+              (item): item is string => typeof item === 'string' && /^[A-Za-z]:$/.test(item)
+            )
+          )
+        ).map((item) => item.toUpperCase())
+      : [],
     sort: {
       key: sort && isSortKey(sort.key) ? sort.key : 'name',
       direction:

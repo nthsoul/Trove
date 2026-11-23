@@ -63,6 +63,20 @@ import { DARK_TITLEBAR, LIGHT_TITLEBAR, WindowManager, resolveExistingPath } fro
 let windows: WindowManager
 let settingsStore: SettingsStore
 let tray: Tray | null = null
+
+function isDriveHidden(target: string): boolean {
+  const match = /^([a-zA-Z]):/.exec(target)
+  if (!match) return false
+  const letter = `${match[1].toUpperCase()}:`
+  return settingsStore.get().hiddenDrives.includes(letter)
+}
+
+function scanRootsFor(drives: DriveInfo[]): string[] {
+  const hidden = settingsStore.get().hiddenDrives
+  return drives
+    .filter((drive) => !drive.isNetwork && !hidden.includes(drive.letter.toUpperCase()))
+    .map((drive) => drive.path)
+}
 const folderSizes = new FolderSizeService((info) => {
   windows?.broadcast('folder-size:update', info)
 })
@@ -267,6 +281,9 @@ function registerIpc(): void {
     if (isNetworkPath(target)) {
       return { status: 'error', message: '网络磁盘不参与扫描。' }
     }
+    if (isDriveHidden(target)) {
+      return { status: 'error', message: '该磁盘已隐藏，不参与扫描。' }
+    }
     return folderSizes.request(target)
   })
 
@@ -404,6 +421,9 @@ function registerIpc(): void {
     if (typeof target !== 'string' || !target) {
       throw new Error('路径无效。')
     }
+    if (isDriveHidden(target)) {
+      throw new Error('该磁盘已隐藏，不参与扫描。')
+    }
     return scanDiskUsage(target, Boolean(forceLive))
   })
 
@@ -450,12 +470,18 @@ function registerIpc(): void {
     if (isNetworkPath(root)) {
       throw new Error('网络磁盘不参与搜索。')
     }
+    if (isDriveHidden(root)) {
+      throw new Error('该磁盘已隐藏，不参与搜索。')
+    }
     return searchFiles(root, filters, recursive, id, (progress) => {
       if (!event.sender.isDestroyed()) event.sender.send('search:progress', progress)
     })
   })
 
   ipcMain.handle('index:ensure', async (event, root: string) => {
+    if (isDriveHidden(root) || isNetworkPath(root)) {
+      return { root, scanned: 0, indexed: 0, done: true, truncated: false }
+    }
     return ensureIndex(root, (progress) => {
       if (!event.sender.isDestroyed()) event.sender.send('index:progress', progress)
     })
@@ -466,7 +492,10 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('index:ensure-global', async (event, roots: string[]) => {
-    return ensureGlobalIndex(roots, (progress) => {
+    const allowed = (Array.isArray(roots) ? roots : []).filter(
+      (root) => !isNetworkPath(root) && !isDriveHidden(root)
+    )
+    return ensureGlobalIndex(allowed, (progress) => {
       if (!event.sender.isDestroyed()) event.sender.send('index:progress', progress)
     })
   })
@@ -484,8 +513,15 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('app:settings:update', async (_event, patch: Partial<AppSettings>) => {
+    const beforeHidden = settingsStore.get().hiddenDrives.join('|')
     const next = settingsStore.update(patch ?? {})
     applyAutoLaunch(next.autoLaunch)
+    if (next.hiddenDrives.join('|') !== beforeHidden) {
+      invalidateIndexes()
+      void enumerateDrives().then((drives) => {
+        startGlobalScan(scanRootsFor(drives))
+      })
+    }
     windows.broadcast('settings:changed', next)
     return next
   })
@@ -586,8 +622,8 @@ async function start(): Promise<void> {
   windows.create(initial, startHidden)
   createTray()
   void enumerateDrives().then((drives) => {
-    // Build the search index silently while the user browses; network drives are excluded.
-    startGlobalScan(drives.filter((drive) => !drive.isNetwork).map((drive) => drive.path))
+    // Build the search index silently while the user browses; hidden and network drives are excluded.
+    startGlobalScan(scanRootsFor(drives))
   })
 }
 

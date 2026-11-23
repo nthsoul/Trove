@@ -15,6 +15,7 @@ export interface AppSettings {
   showHidden: boolean
   autoLaunch: boolean
   diskThresholds: Record<string, number>
+  hiddenDrives: string[]
   sort: SortState
   pinnedFolders: string[]
   recentFolders: string[]

@@ -30,6 +30,7 @@ export class SettingsStore {
       sort: { ...this.data.sort },
       pinnedFolders: [...this.data.pinnedFolders],
       recentFolders: [...this.data.recentFolders],
+      hiddenDrives: [...this.data.hiddenDrives],
       windowBounds: this.data.windowBounds ? { ...this.data.windowBounds } : null
     }
   }

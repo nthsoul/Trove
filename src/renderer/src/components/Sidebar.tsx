@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   Clock3,
+  EyeOff,
   HardDrive,
   Pin,
   PinOff,
@@ -9,6 +10,7 @@ import {
 import type { DriveInfo, QuickAccessItem } from '../../../shared/types'
 import { basenamePath, driveUsage, formatBytes, formatCount, isInside, samePath } from '../lib/format'
 import { quickAccessIcon } from '../lib/quick-access'
+import { ContextMenu, type MenuEntry } from './ContextMenu'
 
 interface SidebarProps {
   quickAccess: QuickAccessItem[]
@@ -25,6 +27,7 @@ interface SidebarProps {
   onPinDrop: (path: string) => void
   onReorderPinned: (source: string, target: string, position: 'before' | 'after') => void
   onRefreshDrives: () => void
+  onHideDrive: (letter: string) => void
 }
 
 export function Sidebar({
@@ -41,13 +44,19 @@ export function Sidebar({
   onUnpin,
   onPinDrop,
   onReorderPinned,
-  onRefreshDrives
+  onRefreshDrives,
+  onHideDrive
 }: SidebarProps) {
   const [dropActive, setDropActive] = useState(false)
   const [pinDrag, setPinDrag] = useState<string | null>(null)
   const [pinDrop, setPinDrop] = useState<{ path: string; position: 'before' | 'after' } | null>(
     null
   )
+  const [driveMenu, setDriveMenu] = useState<{
+    x: number
+    y: number
+    drive: DriveInfo
+  } | null>(null)
   const excluded = new Set(
     [...pinnedFolders, ...quickAccess.map((item) => item.path)].map((path) => path.toLowerCase())
   )
@@ -83,7 +92,16 @@ export function Sidebar({
                   key={drive.path}
                   className={`drive-item ${active ? 'active' : ''}`}
                   onClick={() => onNavigate(drive.path)}
-                  title={drive.path}
+                  onContextMenu={(event) => {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    setDriveMenu({
+                      x: event.clientX,
+                      y: event.clientY,
+                      drive
+                    })
+                  }}
+                  title={`${drive.path}\n右键可隐藏此磁盘`}
                 >
                   <div className="drive-head">
                     <HardDrive size={15} strokeWidth={1.6} className="side-icon" />
@@ -295,6 +313,27 @@ export function Sidebar({
         <span>{scanning ? '扫描中' : '扫描完成'}</span>
         {indexed > 0 ? <span className="side-foot-count">{formatCount(indexed)} 项</span> : null}
       </div>
+
+      {driveMenu ? (
+        <ContextMenu
+          x={driveMenu.x}
+          y={driveMenu.y}
+          items={
+            [
+              {
+                id: 'hide-drive',
+                label: `隐藏 ${driveMenu.drive.letter} 磁盘`,
+                icon: EyeOff,
+                onSelect: () => {
+                  onHideDrive(driveMenu.drive.letter)
+                  setDriveMenu(null)
+                }
+              }
+            ] as MenuEntry[]
+          }
+          onClose={() => setDriveMenu(null)}
+        />
+      ) : null}
     </aside>
   )
 }

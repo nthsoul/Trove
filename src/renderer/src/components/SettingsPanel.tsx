@@ -228,6 +228,42 @@ export function SettingsPanel({
       </section>
 
       <section className="settings-section">
+        <div className="settings-label">隐藏的磁盘</div>
+        {settings.hiddenDrives.length === 0 ? (
+          <div className="settings-hint">没有隐藏的磁盘。在左侧驱动器上右键可以隐藏。</div>
+        ) : (
+          <div className="hidden-drive-list">
+            {settings.hiddenDrives.map((letter) => {
+              const drive = drives.find(
+                (item) => item.letter.toUpperCase() === letter.toUpperCase()
+              )
+              return (
+                <div className="settings-row hidden-drive-row" key={letter}>
+                  <div className="settings-copy">
+                    <div className="settings-row-title">
+                      {drive?.label ?? letter}
+                      <span className="hidden-drive-letter">{letter}</span>
+                    </div>
+                    <div className="settings-row-desc">已隐藏，不参与扫描和搜索。</div>
+                  </div>
+                  <button
+                    className="btn small"
+                    onClick={() =>
+                      onUpdate({
+                        hiddenDrives: settings.hiddenDrives.filter((item) => item !== letter)
+                      })
+                    }
+                  >
+                    恢复显示
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="settings-section">
         <div className="settings-label">快捷键</div>
         <div className="shortcut-grid">
           <div><span>新建标签页</span><kbd>Ctrl N</kbd></div>

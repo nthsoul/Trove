@@ -80,6 +80,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   showHidden: false,
   autoLaunch: true,
   diskThresholds: {},
+  hiddenDrives: [],
   sort: { key: 'name', direction: 'asc' },
   pinnedFolders: [],
   recentFolders: [],
@@ -172,6 +173,16 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const [quickAccess, setQuickAccess] = useState<QuickAccessItem[]>([])
   const [drives, setDrives] = useState<DriveInfo[]>([])
+  const visibleDrives = useMemo(
+    () =>
+      drives.filter(
+        (drive) =>
+          !settings.hiddenDrives.some(
+            (letter) => letter.toUpperCase() === drive.letter.toUpperCase()
+          )
+      ),
+    [drives, settings.hiddenDrives]
+  )
   const [indexStatus, setIndexStatus] = useState<IndexStatus>({
     scanning: true,
     scanned: 0,
@@ -500,7 +511,7 @@ export default function App() {
   const homePath =
     quickAccess.find((item) => item.id === 'home')?.path ??
     quickAccess[0]?.path ??
-    drives[0]?.path ??
+    visibleDrives[0]?.path ??
     'C:\\'
 
   const preferredOpener = folderOpeners[0] ?? FALLBACK_OPENER
@@ -510,11 +521,11 @@ export default function App() {
 
   const lowDisks = useMemo(
     () =>
-      drives.filter((drive) => {
+      visibleDrives.filter((drive) => {
         const threshold = settings.diskThresholds[drive.letter] ?? 10
         return threshold > 0 && drive.free < threshold * 1024 ** 3
       }),
-    [drives, settings.diskThresholds]
+    [visibleDrives, settings.diskThresholds]
   )
 
   useEffect(() => {
@@ -639,7 +650,9 @@ export default function App() {
       }
     }
 
-    const roots = drives.filter((drive) => !drive.isNetwork).map((drive) => drive.path)
+    const roots = visibleDrives
+      .filter((drive) => !drive.isNetwork)
+      .map((drive) => drive.path)
     if (searchScope === 'global') {
       void window.trove.ensureGlobalIndex(roots)
     } else {
@@ -660,20 +673,22 @@ export default function App() {
       offProgress()
       setRecursiveSearching(false)
     }
-  }, [activeTab.id, drives, query, searchRefresh, searchRoot, searchScope, showToast])
+  }, [activeTab.id, visibleDrives, query, searchRefresh, searchRoot, searchScope, showToast])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (searchScope === 'global') {
         void window.trove.ensureGlobalIndex(
-          drives.filter((drive) => !drive.isNetwork).map((drive) => drive.path)
+          visibleDrives
+            .filter((drive) => !drive.isNetwork)
+            .map((drive) => drive.path)
         )
       } else if (searchRoot) {
         void window.trove.ensureIndex(searchRoot)
       }
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [drives, searchRoot, searchScope])
+  }, [visibleDrives, searchRoot, searchScope])
 
 
   useEffect(() => {
@@ -899,6 +914,18 @@ export default function App() {
       })
     },
     [showToast]
+  )
+
+  const hideDrive = useCallback(
+    (letter: string): void => {
+      const normalized = `${letter.slice(0, 1).toUpperCase()}:`
+      if (settings.hiddenDrives.includes(normalized)) return
+      updateSettings({
+        hiddenDrives: [...settings.hiddenDrives, normalized]
+      })
+      showToast(`已隐藏 ${normalized} 磁盘`)
+    },
+    [settings.hiddenDrives, showToast, updateSettings]
   )
 
   const updateActiveTab = useCallback(
@@ -1842,7 +1869,7 @@ export default function App() {
         pinnedFolders={settings.pinnedFolders}
         recentFolders={settings.recentFolders}
         pinnedKinds={pinnedKinds}
-        drives={drives}
+        drives={visibleDrives}
         currentPath={currentPath}
         onActivate={activateTab}
         onClose={closeTab}
@@ -1863,7 +1890,7 @@ export default function App() {
           pinnedFolders={settings.pinnedFolders}
           recentFolders={settings.recentFolders}
           pinnedKinds={pinnedKinds}
-          drives={drives}
+          drives={visibleDrives}
           scanning={indexStatus.scanning}
           indexed={indexStatus.indexed}
           currentPath={currentPath}
@@ -1872,6 +1899,7 @@ export default function App() {
           onUnpin={togglePinned}
           onPinDrop={pinDroppedPath}
           onReorderPinned={reorderPinned}
+          onHideDrive={hideDrive}
           onRefreshDrives={() => {
             void window.trove.refreshDrives().then(setDrives)
           }}

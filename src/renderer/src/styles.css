@@ -4873,3 +4873,39 @@ button:not(:disabled) {
   font-weight: 620;
 }
 
+
+.hidden-drive-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.hidden-drive-row {
+  padding: 7px 0;
+}
+
+.settings-copy {
+  min-width: 0;
+}
+
+.hidden-drive-letter {
+  margin-left: 6px;
+  color: var(--faint);
+  font-family: var(--font-data);
+  font-size: 9.5px;
+}
+
+.hidden-drive-row .btn {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 10.5px;
+}
+
+.settings-hint {
+  margin-top: 6px;
+  color: var(--faint);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
