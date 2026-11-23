@@ -109,11 +109,6 @@ export function CommandBar({
   }, [editing])
 
   const crumbs = buildBreadcrumbs(path)
-  const MAX_VISIBLE = splitOpen ? 3 : 7
-  const visibleCrumbs =
-    crumbs.length <= MAX_VISIBLE
-      ? crumbs
-      : [crumbs[0], ...crumbs.slice(crumbs.length - (MAX_VISIBLE - 1))]
 
   const submit = async (): Promise<void> => {
     const input = value.trim()
@@ -199,52 +194,27 @@ export function CommandBar({
           }}
           title="双击或按 Ctrl+L 编辑路径"
         >
-          {crumbs.length > MAX_VISIBLE ? (
-            <>
-              <button
-                className="crumb"
-                onClick={() => onNavigate(crumbs[0].path)}
-                title={crumbs[0].path}
-              >
-                {crumbs[0].label}
-              </button>
-              <span className="crumb-sep" aria-hidden="true">
-                ›
+          {crumbs.map((crumb, index) => {
+            const isLast = index === crumbs.length - 1
+            return (
+              <span className="crumb-part" key={`${crumb.path}-${index}`}>
+                <button
+                  className={`crumb ${isLast ? 'current' : ''}`}
+                  onClick={() => {
+                    if (!samePath(crumb.path, path)) onNavigate(crumb.path)
+                  }}
+                  title={crumb.path}
+                >
+                  {crumb.label}
+                </button>
+                {!isLast ? (
+                  <span className="crumb-sep" aria-hidden="true">
+                    ›
+                  </span>
+                ) : null}
               </span>
-              <span
-                className="crumb-ellipsis"
-                title={`还有 ${crumbs.length - MAX_VISIBLE} 级`}
-              >
-                …
-              </span>
-              <span className="crumb-sep" aria-hidden="true">
-                ›
-              </span>
-            </>
-          ) : null}
-          {visibleCrumbs
-            .slice(crumbs.length > MAX_VISIBLE ? 1 : 0)
-            .map((crumb, index, list) => {
-              const isLast = index === list.length - 1
-              return (
-                <span className="crumb-part" key={`${crumb.path}-${index}`}>
-                  <button
-                    className={`crumb ${isLast ? 'current' : ''}`}
-                    onClick={() => {
-                      if (!samePath(crumb.path, path)) onNavigate(crumb.path)
-                    }}
-                    title={crumb.path}
-                  >
-                    {crumb.label}
-                  </button>
-                  {!isLast ? (
-                    <span className="crumb-sep" aria-hidden="true">
-                      ›
-                    </span>
-                  ) : null}
-                </span>
-              )
-            })}
+            )
+          })}
           <button
             className="crumb-edit"
             onClick={() => setEditing(true)}
@@ -255,9 +225,9 @@ export function CommandBar({
           </button>
         </div>
       )}
+      </div>
 
-      <div className="command-spacer" />
-
+      <div className="command-row command-row-controls">
       <label className={`search-box ${query ? 'has-query' : ''}`}>
         {searching ? (
           <Loader2 size={14} strokeWidth={1.7} className="search-icon search-spinner" />
