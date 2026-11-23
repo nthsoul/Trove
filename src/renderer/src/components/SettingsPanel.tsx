@@ -54,6 +54,9 @@ export function SettingsPanel({
   onUpdate,
   onClose
 }: SettingsPanelProps) {
+  const thresholdDrives = drives.filter(
+    (drive) => !settings.hiddenDrives.includes(drive.letter.toUpperCase())
+  )
   return (
     <Modal
       title="设置"
@@ -159,8 +162,11 @@ export function SettingsPanel({
 
       <section className="settings-section">
         <div className="settings-label">磁盘空间提醒</div>
+        {thresholdDrives.length === 0 ? (
+          <div className="settings-hint">所有磁盘都已隐藏，恢复显示后才会参与空间提醒。</div>
+        ) : null}
         <div className="disk-threshold-list">
-          {drives.map((drive) => {
+          {thresholdDrives.map((drive) => {
             const value = settings.diskThresholds[drive.letter] ?? 10
             return (
               <div className="settings-row disk-threshold-row" key={drive.letter}>
