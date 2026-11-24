@@ -1364,7 +1364,10 @@ export default function App() {
     if (!dialog || dialog.kind !== 'delete') return null
     const result = await window.trove.trashPaths(dialog.entries.map((entry) => entry.path))
     if (!result.ok) return result.error ?? '无法删除。'
-    setUndoStack([])
+    setUndoStack((previous) => [
+      ...previous,
+      { kind: 'trash', paths: dialog.entries.map((entry) => entry.path) }
+    ])
     setDialog(null)
     await loadPath(dialog.tabId, dialogBasePath, {
       historyMode: 'none',

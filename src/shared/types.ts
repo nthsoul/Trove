@@ -170,9 +170,10 @@ export interface FileConflict {
 }
 
 export interface FileUndo {
-  kind: 'copy' | 'move' | 'mkdir' | 'rename'
+  kind: 'copy' | 'move' | 'mkdir' | 'rename' | 'trash'
   created?: string[]
   moves?: Array<{ from: string; to: string }>
+  paths?: string[]
   path?: string
   from?: string
   to?: string

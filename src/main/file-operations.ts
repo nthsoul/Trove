@@ -7,6 +7,7 @@ import type {
   FileUndo,
   OperationResult
 } from '../shared/types'
+import { restoreTrashPaths } from './trash'
 
 export type ConflictPolicy = 'replace' | 'skip' | 'rename'
 
@@ -351,6 +352,9 @@ export async function undoFileOperation(record: FileUndo): Promise<OperationResu
       if (record.path) await fs.rmdir(record.path).catch(() => undefined)
     } else if (record.kind === 'rename' && record.from && record.to) {
       if (await exists(record.to)) await fs.rename(record.to, record.from)
+    } else if (record.kind === 'trash') {
+      const result = await restoreTrashPaths(record.paths ?? [])
+      if (!result.ok) return { ok: false, error: result.error }
     }
     return { ok: true }
   } catch (error) {

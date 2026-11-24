@@ -1,4 +1,5 @@
 import koffi from 'koffi'
+import { dirname, resolve } from 'node:path'
 import type { OperationResult } from '../shared/types'
 
 const FOF_ALLOWUNDO = 0x40
@@ -81,14 +82,20 @@ export function nativeCopyMove(
   destination: string
 ): OperationResult {
   if (paths.length === 0) return { ok: false, error: '没有要操作的项目。' }
+  const sameFolder =
+    kind === 'copy' &&
+    paths.every(
+      (path) =>
+        resolve(dirname(resolve(path))).toLowerCase() ===
+        resolve(destination).toLowerCase()
+    )
   return run(
     kind === 'copy' ? 2 : 1,
     paths,
     destination,
     FOF_ALLOWUNDO |
       FOF_NOCONFIRMMKDIR |
-      FOF_NOERRORUI |
-      (kind === 'copy' ? FOF_RENAMEONCOLLISION : 0)
+      (sameFolder ? FOF_RENAMEONCOLLISION : 0)
   )
 }
 
