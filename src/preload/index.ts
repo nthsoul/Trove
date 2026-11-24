@@ -7,6 +7,7 @@ import type {
   DriveInfo,
   FileOperationProgress,
   FileOperationResult,
+  FileClipboardResult,
   FileUndo,
   FolderSizeInfo,
   IndexProgress,
@@ -62,6 +63,10 @@ const api: TroveApi = {
     ipcRenderer.invoke('fs:mkdir', request) as Promise<OperationResult>,
   copyText: (text) => ipcRenderer.invoke('fs:copy-text', text) as Promise<void>,
   readClipboard: () => ipcRenderer.invoke('fs:read-text') as Promise<string>,
+  setFileClipboard: (paths, mode) =>
+    ipcRenderer.invoke('fs:set-file-clipboard', paths, mode) as Promise<OperationResult>,
+  getFileClipboard: () =>
+    ipcRenderer.invoke('fs:get-file-clipboard') as Promise<FileClipboardResult>,
   copyEntries: (paths, destination, policy, operationId) =>
     ipcRenderer.invoke('fs:copy-entries', paths, destination, policy, operationId) as Promise<FileOperationResult>,
   moveEntries: (paths, destination, policy, operationId) =>

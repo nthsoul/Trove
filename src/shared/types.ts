@@ -113,6 +113,11 @@ export interface OperationResult {
   path?: string
 }
 
+export interface FileClipboardResult {
+  paths: string[]
+  mode: 'copy' | 'cut'
+}
+
 export interface RenameRequest {
   path: string
   newName: string
@@ -259,6 +264,8 @@ export interface TroveApi {
   makeFolder(request: MakeFolderRequest): Promise<OperationResult>
   copyText(text: string): Promise<void>
   readClipboard(): Promise<string>
+  setFileClipboard(paths: string[], mode: 'copy' | 'cut'): Promise<OperationResult>
+  getFileClipboard(): Promise<FileClipboardResult>
   copyEntries(
     paths: string[],
     destination: string,

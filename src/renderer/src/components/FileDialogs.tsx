@@ -149,6 +149,7 @@ export function NewFolderDialog({ parent, onCancel, onSubmit }: NewFolderDialogP
 
 interface DeleteDialogProps {
   entries: FsEntry[]
+  initialPermanent?: boolean
   onCancel: () => void
   onSubmit: () => Promise<string | null>
   onForceSubmit: () => Promise<string | null>
@@ -156,13 +157,14 @@ interface DeleteDialogProps {
 
 export function DeleteDialog({
   entries,
+  initialPermanent = false,
   onCancel,
   onSubmit,
   onForceSubmit
 }: DeleteDialogProps) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [permanent, setPermanent] = useState(false)
+  const [permanent, setPermanent] = useState(initialPermanent)
 
   const submit = async (): Promise<void> => {
     setBusy(true)
@@ -184,7 +186,7 @@ export function DeleteDialog({
   const count = entries.length
   return (
     <Modal
-      title={`将 ${count} 个项目移至回收站？`}
+      title={permanent ? `永久删除 ${count} 个项目？` : `将 ${count} 个项目移至回收站？`}
       description={
         permanent
           ? '回收站当前不可用。你可以取消，或永久删除这些项目。'

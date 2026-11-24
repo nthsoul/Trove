@@ -10,11 +10,10 @@ import {
   Tray
 } from 'electron'
 import { existsSync, promises as fs } from 'node:fs'
-import { basename, dirname, isAbsolute, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import type {
   AppSettings,
   Bootstrap,
-  ConflictPolicy,
   DriveInfo,
   FileUndo,
   MakeFolderRequest,
@@ -42,7 +41,6 @@ import { disposeAllTerminals, registerTerminalIpc } from './terminal'
 import { scanDiskUsage } from './tools'
 import {
   cancelFileOperation,
-  copyOrMove,
   createFile,
   undoFileOperation
 } from './file-operations'
@@ -56,7 +54,8 @@ import {
   searchIndex,
   startGlobalScan
 } from './index-service'
-import { recyclePath } from './trash'
+import { nativeCopyMove, nativeDelete } from './native-file-ops'
+import { readFileClipboard, writeFileClipboard } from './clipboard-files'
 import { listFolderOpeners, openFolderWith } from './openers'
 import { DARK_TITLEBAR, LIGHT_TITLEBAR, WindowManager, resolveExistingPath } from './windows'
 
@@ -336,49 +335,26 @@ function registerIpc(): void {
     if (!Array.isArray(targets) || targets.length === 0) {
       return { ok: false, error: '没有选择项目。' }
     }
-    let trashed = 0
-    for (const target of targets) {
-      if (typeof target !== 'string' || !target) continue
-      if (isRootPath(target)) {
-        return { ok: false, error: '不能删除驱动器根目录。' }
-      }
-      try {
-        const result = await recyclePath(target)
-        if (!result.ok) {
-          return { ok: false, error: `无法删除“${basename(target)}”：${result.error ?? '未知错误'}` }
-        }
-        trashed += 1
-      } catch (error) {
-        return {
-          ok: false,
-          error: `无法删除“${basename(target)}”：${friendlyFsError(error, target).message}`
-        }
-      }
+    const valid = targets.filter((target): target is string => typeof target === 'string' && target.length > 0)
+    if (valid.some((target) => isRootPath(target))) {
+      return { ok: false, error: '不能删除驱动器根目录。' }
     }
-    if (trashed > 0) invalidateIndexes()
-    return { ok: true, path: String(trashed) }
+    const result = nativeDelete(valid, true)
+    if (result.ok) invalidateIndexes()
+    return result
   })
 
   ipcMain.handle('fs:delete', async (_event, targets: string[]) => {
     if (!Array.isArray(targets) || targets.length === 0) {
       return { ok: false, error: '没有选择项目。' }
     }
-    for (const target of targets) {
-      if (typeof target !== 'string' || !target) continue
-      if (isRootPath(target)) {
-        return { ok: false, error: '不能删除驱动器根目录。' }
-      }
-      try {
-        await fs.rm(target, { recursive: true, force: false })
-      } catch (error) {
-        return {
-          ok: false,
-          error: `无法删除“${basename(target)}”：${friendlyFsError(error, target).message}`
-        }
-      }
+    const valid = targets.filter((target): target is string => typeof target === 'string' && target.length > 0)
+    if (valid.some((target) => isRootPath(target))) {
+      return { ok: false, error: '不能删除驱动器根目录。' }
     }
-    invalidateIndexes()
-    return { ok: true }
+    const result = nativeDelete(valid, false)
+    if (result.ok) invalidateIndexes()
+    return result
   })
 
   ipcMain.handle('fs:rename', async (_event, request: RenameRequest) => {
@@ -417,6 +393,17 @@ function registerIpc(): void {
     return clipboard.readText()
   })
 
+  ipcMain.handle('fs:set-file-clipboard', async (_event, paths: string[], mode: 'copy' | 'cut') => {
+    return writeFileClipboard(
+      Array.isArray(paths) ? paths.filter((path): path is string => typeof path === 'string') : [],
+      mode === 'cut' ? 'cut' : 'copy'
+    )
+  })
+
+  ipcMain.handle('fs:get-file-clipboard', async () => {
+    return readFileClipboard()
+  })
+
   ipcMain.handle('tools:disk-usage', async (_event, target: string, forceLive?: boolean) => {
     if (typeof target !== 'string' || !target) {
       throw new Error('路径无效。')
@@ -427,18 +414,14 @@ function registerIpc(): void {
     return scanDiskUsage(target, Boolean(forceLive))
   })
 
-  ipcMain.handle('fs:copy-entries', async (event, paths: string[], destination: string, policy: ConflictPolicy | undefined, id: string) => {
-    const result = await copyOrMove('copy', paths ?? [], destination, policy, id, (progress) => {
-      if (!event.sender.isDestroyed()) event.sender.send('file-op:progress', progress)
-    })
+  ipcMain.handle('fs:copy-entries', async (_event, paths: string[], destination: string) => {
+    const result = nativeCopyMove('copy', paths ?? [], destination)
     if (result.ok) invalidateIndexes()
     return result
   })
 
-  ipcMain.handle('fs:move-entries', async (event, paths: string[], destination: string, policy: ConflictPolicy | undefined, id: string) => {
-    const result = await copyOrMove('move', paths ?? [], destination, policy, id, (progress) => {
-      if (!event.sender.isDestroyed()) event.sender.send('file-op:progress', progress)
-    })
+  ipcMain.handle('fs:move-entries', async (_event, paths: string[], destination: string) => {
+    const result = nativeCopyMove('move', paths ?? [], destination)
     if (result.ok) invalidateIndexes()
     return result
   })

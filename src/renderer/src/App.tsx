@@ -117,7 +117,7 @@ type DialogState =
   | { kind: 'rename'; entry: FsEntry; tabId: string }
   | { kind: 'mkdir'; tabId: string }
   | { kind: 'newfile'; tabId: string }
-  | { kind: 'delete'; entries: FsEntry[]; tabId: string }
+  | { kind: 'delete'; entries: FsEntry[]; tabId: string; permanent?: boolean }
 
 interface ContextState {
   x: number
@@ -1093,27 +1093,10 @@ export default function App() {
     ): Promise<void> => {
       if (paths.length === 0) return
       const id = `file-op-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-      operationIdRef.current = id
-      setOperationProgress({
-        id,
-        kind,
-        phase: 'scanning',
-        current: destination,
-        doneBytes: 0,
-        totalBytes: 0,
-        doneFiles: 0,
-        totalFiles: 0
-      })
       const result =
         kind === 'copy'
           ? await window.trove.copyEntries(paths, destination, policy, id)
           : await window.trove.moveEntries(paths, destination, policy, id)
-      operationIdRef.current = null
-      if (result.conflicts?.length) {
-        setOperationProgress(null)
-        setConflictState({ kind, paths, destination, conflicts: result.conflicts })
-        return
-      }
       if (result.ok) {
         if (result.undo) setUndoStack((previous) => [...previous, result.undo as FileUndo])
         if (kind === 'move') setClipboardState(null)
@@ -1124,7 +1107,6 @@ export default function App() {
       } else if (!result.cancelled) {
         showToast(result.error ?? '文件操作失败。', 'error')
       }
-      if (result.cancelled) setOperationProgress(null)
     },
     [refresh, showToast]
   )
@@ -1132,7 +1114,9 @@ export default function App() {
   const copySelection = useCallback(
     (mode: 'copy' | 'cut'): void => {
       if (selectedEntries.length === 0) return
-      setClipboardState({ mode, paths: selectedEntries.map((entry) => entry.path) })
+      const paths = selectedEntries.map((entry) => entry.path)
+      setClipboardState({ mode, paths })
+      void window.trove.setFileClipboard(paths, mode)
       showToast(mode === 'copy' ? `已复制 ${selectedEntries.length} 个项目` : `已剪切 ${selectedEntries.length} 个项目`)
     },
     [selectedEntries, showToast]
@@ -1140,16 +1124,25 @@ export default function App() {
 
   const pasteInto = useCallback(
     (destination?: string): void => {
-      if (!clipboardState) return
       const target = destination ?? displayPath
       if (!target) return
-      void runFileOperation(
-        clipboardState.mode === 'cut' ? 'move' : 'copy',
-        clipboardState.paths,
-        target
-      )
+      void window.trove.getFileClipboard().then((clipboard) => {
+        const source =
+          clipboard.paths.length > 0
+            ? clipboard
+            : clipboardState
+        if (!source || source.paths.length === 0) {
+          showToast('剪贴板中没有可粘贴的文件。')
+          return
+        }
+        void runFileOperation(
+          source.mode === 'cut' ? 'move' : 'copy',
+          source.paths,
+          target
+        )
+      })
     },
-    [clipboardState, displayPath, runFileOperation]
+    [clipboardState, displayPath, runFileOperation, showToast]
   )
 
   const undoLastOperation = useCallback((): void => {
@@ -1292,9 +1285,9 @@ export default function App() {
     setDialog({ kind: 'rename', entry: selectedEntries[0], tabId: activeTab.id })
   }, [activeTab.id, selectedEntries])
 
-  const openDeleteDialog = useCallback((): void => {
+  const openDeleteDialog = useCallback((permanent = false): void => {
     if (selectedEntries.length === 0) return
-    setDialog({ kind: 'delete', entries: selectedEntries, tabId: activeTab.id })
+    setDialog({ kind: 'delete', entries: selectedEntries, tabId: activeTab.id, permanent })
   }, [activeTab.id, selectedEntries])
 
   const dialogTab = dialog ? tabs.find((tab) => tab.id === dialog.tabId) ?? activeTab : null
@@ -1542,7 +1535,7 @@ export default function App() {
       } else if (event.key === 'F2') {
         openRenameDialog()
       } else if (event.key === 'Delete') {
-        openDeleteDialog()
+        openDeleteDialog(event.shiftKey)
       }
     }
     window.addEventListener('keydown', handler)
@@ -2136,6 +2129,7 @@ export default function App() {
       {dialog?.kind === 'delete' ? (
         <DeleteDialog
           entries={dialog.entries}
+          initialPermanent={dialog.permanent}
           onCancel={() => setDialog(null)}
           onSubmit={submitDelete}
           onForceSubmit={submitForceDelete}
