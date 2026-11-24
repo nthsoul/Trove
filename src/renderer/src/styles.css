@@ -1389,7 +1389,7 @@ html[data-theme='dark'] .view-button.active {
 
 .column-open,
 .cell-open {
-  margin-left: auto;
+  margin-right: 2px;
   flex: 0 0 28px;
 }
 
@@ -1487,7 +1487,7 @@ body.resizing-columns {
   position: relative;
   flex: 1;
   outline: none;
-  overflow-x: hidden;
+  overflow-x: auto;
   overflow-y: auto;
 }
 

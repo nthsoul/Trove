@@ -1788,7 +1788,13 @@ export default function App() {
           id: `open-with-${opener.id}`,
           label: `用 ${opener.label} 打开`,
           icon: openerIcon(opener.kind),
-          onSelect: () => launchFolderWith(openWithTarget, opener.id)
+          onSelect: () => {
+            setFolderOpeners((previous) => [
+              opener,
+              ...previous.filter((item) => item.id !== opener.id)
+            ])
+            launchFolderWith(openWithTarget, opener.id)
+          }
         }))
     : []
 

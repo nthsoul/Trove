@@ -39,7 +39,7 @@ const COLUMN_STORAGE_KEY = 'trove.columnWidths.v1'
 const COLUMN_ACTION_WIDTH = 28
 const COLUMN_GAP = 8
 const DEFAULT_COLUMN_WIDTHS: Omit<ColumnWidths, 'name'> = {
-  date: 128,
+  date: 150,
   type: 92,
   size: 108
 }
@@ -196,6 +196,25 @@ function DetailsRow({
         onContextMenu(event, entry)
       }}
     >
+      <div className="cell-open">
+        {entry.isDirectory ? (
+          <button
+            className="row-open"
+            onClick={(event) => {
+              event.stopPropagation()
+              onOpenWith(entry)
+            }}
+            onContextMenu={(event) => {
+              event.stopPropagation()
+              onOpenWithMenu(entry, event)
+            }}
+            data-tip={`用 ${openWithLabel} 打开（右键选择其他方式）`}
+            aria-label={`用 ${openWithLabel} 打开 ${entry.name}`}
+          >
+            <OpenWithIcon size={14} strokeWidth={1.6} />
+          </button>
+        ) : null}
+      </div>
       <div className="cell-name">
         <span className="row-glyph">
           <FileIcon entry={entry} />
@@ -224,25 +243,6 @@ function DetailsRow({
                 ? formatBytes(size)
                 : '—'}
         </span>
-      </div>
-      <div className="cell-open">
-        {entry.isDirectory ? (
-          <button
-            className="row-open"
-            onClick={(event) => {
-              event.stopPropagation()
-              onOpenWith(entry)
-            }}
-            onContextMenu={(event) => {
-              event.stopPropagation()
-              onOpenWithMenu(entry, event)
-            }}
-            data-tip={`用 ${openWithLabel} 打开（右键选择其他方式）`}
-            aria-label={`用 ${openWithLabel} 打开 ${entry.name}`}
-          >
-            <OpenWithIcon size={14} strokeWidth={1.6} />
-          </button>
-        ) : null}
       </div>
     </div>
   )
@@ -541,12 +541,7 @@ export function Explorer(props: ExplorerProps) {
     const move = (moveEvent: PointerEvent): void => {
       const delta = moveEvent.clientX - startX
       const nextWidth = clampColumnWidth(key, startWidth + delta)
-      const next: ColumnWidths = { ...startWidths, [key]: nextWidth }
-      if (key !== 'name') {
-        const applied = nextWidth - startWidth
-        next.name = clampColumnWidth('name', startWidths.name - applied)
-      }
-      setColumnWidths(next)
+      setColumnWidths({ ...startWidths, [key]: nextWidth })
     }
     const stop = (): void => {
       window.removeEventListener('pointermove', move)
@@ -760,6 +755,7 @@ export function Explorer(props: ExplorerProps) {
               if (rowsRef.current) rowsRef.current.scrollLeft = event.currentTarget.scrollLeft
             }}
           >
+            <span className="column-open" aria-hidden="true" />
             <button
               className={`column-name ${sort.key === 'name' ? 'sorted' : ''}`}
               onClick={() => onSort('name')}
@@ -864,7 +860,6 @@ export function Explorer(props: ExplorerProps) {
                 }}
               />
             </button>
-            <span className="column-open" aria-hidden="true" />
           </div>
           <div
             className="rows-scroll"
