@@ -1419,6 +1419,16 @@ export default function App() {
         (target.matches('input, textarea, select') || target.isContentEditable)
       const mod = event.ctrlKey || event.metaKey
 
+      if (
+        target instanceof HTMLElement &&
+        target.closest('.secondary-pane') &&
+        ['c', 'x', 'v', 'a', 'z', 'delete', 'f2', 'f5'].includes(
+          event.key.toLowerCase()
+        )
+      ) {
+        return
+      }
+
       if (dialog || settingsOpen || contextMenu) return
 
       if (mod && event.key.toLowerCase() === 't') {
@@ -2076,6 +2086,7 @@ export default function App() {
             view={settings.view}
             showHidden={settings.showHidden}
             opener={preferredOpener}
+            openers={folderOpeners}
             onViewChange={(view) => updateSettings({ view })}
             onClose={() => setSplitOpen(false)}
             onDropPaths={handleDropPaths}

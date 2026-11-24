@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
+import type {
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent
+} from 'react'
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ClipboardPaste,
+  Copy,
+  FilePlus2,
   FolderOpen,
   LayoutGrid,
-  MoreHorizontal,
+  Pencil,
   RefreshCw,
   Rows3,
+  Scissors,
   Search,
+  Trash2,
   X
 } from 'lucide-react'
 import type {
@@ -30,7 +39,9 @@ interface SecondaryPaneProps {
   view: ViewMode
   showHidden: boolean
   opener: FolderOpener
+  openers?: FolderOpener[]
   onViewChange: (view: ViewMode) => void
+
   onClose: () => void
   onDropPaths?: (destination: string, paths: string[], copy: boolean) => void
   style?: CSSProperties
@@ -47,6 +58,7 @@ export function SecondaryPane({
   view,
   showHidden,
   opener,
+  openers = [],
   onViewChange,
   onClose,
   onDropPaths,
@@ -64,7 +76,17 @@ export function SecondaryPane({
   const [sort, setSort] = useState<SortState>({ key: 'name', direction: 'asc' })
   const [sizes, setSizes] = useState<Record<string, FolderSizeInfo>>({})
   const [menu, setMenu] = useState<MenuState | null>(null)
+  const [clipboard, setClipboard] = useState<{
+    mode: 'copy' | 'cut'
+    paths: string[]
+  } | null>(null)
+  const [preferredOpener, setPreferredOpener] = useState(opener)
+  const [openWithMenu, setOpenWithMenu] = useState<MenuState | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setPreferredOpener(opener)
+  }, [opener])
 
   useEffect(() => {
     return window.trove.onFolderSize((info) => {
@@ -207,6 +229,34 @@ export function SecondaryPane({
     if (text) void window.trove.copyText(text)
   }
 
+  const copySelection = (mode: 'copy' | 'cut'): void => {
+    if (selectedEntries.length === 0) return
+    const paths = selectedEntries.map((entry) => entry.path)
+    setClipboard({ mode, paths })
+    void window.trove.setFileClipboard(paths, mode)
+  }
+
+  const pasteInto = (): void => {
+    void window.trove.getFileClipboard().then((fromSystem) => {
+      const source = fromSystem.paths.length > 0 ? fromSystem : clipboard
+      if (!source || source.paths.length === 0) return
+      const operation =
+        source.mode === 'cut'
+          ? window.trove.moveEntries(source.paths, path, undefined, `secondary-${Date.now()}`)
+          : window.trove.copyEntries(source.paths, path, undefined, `secondary-${Date.now()}`)
+      void operation.then((result) => {
+        if (result.ok) void load(path)
+      })
+    })
+  }
+
+  const makeFile = async (): Promise<void> => {
+    const name = window.prompt('新建文件')
+    if (!name) return
+    await window.trove.createFile({ parent: path, name })
+    await load(path)
+  }
+
   const removeSelected = async (): Promise<void> => {
     const targets = selectedEntries.length ? selectedEntries : []
     if (targets.length === 0) return
@@ -231,64 +281,147 @@ export function SecondaryPane({
     await load(path)
   }
 
+  const menuTargets = selectedEntries.length
+    ? selectedEntries
+    : menu?.entry
+      ? [menu.entry]
+      : []
+  const menuSingle = menuTargets.length === 1 ? menuTargets[0] : null
   const contextItems: MenuEntry[] = menu
     ? [
         {
           id: 'secondary-open',
           label: menu.entry?.isDirectory ? '打开文件夹' : '打开',
+          icon: FolderOpen,
           onSelect: () => menu.entry && openEntry(menu.entry)
         },
-        ...(menu.entry?.isDirectory
+        ...(menuSingle?.isDirectory
           ? [
               {
-                id: 'secondary-open-with',
-                label: `用 ${opener.label} 打开`,
+                id: 'secondary-open-with-default',
+                label: `用 ${preferredOpener.label} 打开`,
                 icon: FolderOpen,
                 onSelect: () =>
-                  menu.entry && void window.trove.openFolderWith(menu.entry.path, opener.id)
+                  void window.trove.openFolderWith(menuSingle.path, preferredOpener.id)
               }
             ]
           : []),
-        {
-          id: 'secondary-more',
-          label: '更多',
-          icon: MoreHorizontal,
-          onSelect: () => {
-            const paths = selectedEntries.length
-              ? selectedEntries.map((entry) => entry.path)
-              : menu.entry
-                ? [menu.entry.path]
-                : []
-            void window.trove.showNativeContextMenu(paths)
-          }
-        },
         { id: 'secondary-sep-1', separator: true },
         {
           id: 'secondary-copy',
+          label: '复制',
+          icon: Copy,
+          shortcut: 'Ctrl C',
+          onSelect: () => copySelection('copy')
+        },
+        {
+          id: 'secondary-cut',
+          label: '剪切',
+          icon: Scissors,
+          shortcut: 'Ctrl X',
+          onSelect: () => copySelection('cut')
+        },
+        {
+          id: 'secondary-paste',
+          label: '粘贴',
+          icon: ClipboardPaste,
+          shortcut: 'Ctrl V',
+          disabled: !clipboard,
+          onSelect: pasteInto
+        },
+        {
+          id: 'secondary-copy-path',
           label: '复制路径',
+          icon: Copy,
           onSelect: copyPath
         },
+        { id: 'secondary-sep-2', separator: true },
         {
           id: 'secondary-rename',
           label: '重命名',
+          icon: Pencil,
+          shortcut: 'F2',
+          disabled: !menuSingle,
           onSelect: () => void renameSelected()
         },
         {
           id: 'secondary-delete',
-          label: '移到回收站',
+          label: '移至回收站',
+          icon: Trash2,
+          shortcut: 'Delete',
+          danger: true,
           onSelect: () => void removeSelected()
         },
-        { id: 'secondary-sep-2', separator: true },
+        { id: 'secondary-sep-3', separator: true },
         {
           id: 'secondary-new-folder',
           label: '新建文件夹',
+          icon: FolderOpen,
           onSelect: () => void makeFolder()
+        },
+        {
+          id: 'secondary-new-file',
+          label: '新建文件',
+          icon: FilePlus2,
+          onSelect: () => void makeFile()
+        },
+        {
+          id: 'secondary-refresh',
+          label: '刷新',
+          icon: RefreshCw,
+          shortcut: 'F5',
+          onSelect: () => void load(path)
         }
       ]
     : []
 
+  const openWithItems: MenuEntry[] = openWithMenu
+    ? openers.map((item) => ({
+        id: `secondary-opener-${item.id}`,
+        label: `用 ${item.label} 打开`,
+        icon: FolderOpen,
+        onSelect: () => {
+          setPreferredOpener(item)
+          if (openWithMenu.entry) {
+            void window.trove.openFolderWith(openWithMenu.entry.path, item.id)
+          }
+          setOpenWithMenu(null)
+        }
+      }))
+    : []
+
+  const handlePaneKeyDown = (event: ReactKeyboardEvent<HTMLElement>): void => {
+    const target = event.target
+    if (
+      target instanceof HTMLElement &&
+      (target.matches('input, textarea, select') || target.isContentEditable)
+    ) {
+      return
+    }
+    const mod = event.ctrlKey || event.metaKey
+    const key = event.key.toLowerCase()
+    if (mod && key === 'c') {
+      event.preventDefault()
+      copySelection('copy')
+    } else if (mod && key === 'x') {
+      event.preventDefault()
+      copySelection('cut')
+    } else if (mod && key === 'v') {
+      event.preventDefault()
+      pasteInto()
+    } else if (event.key === 'F5') {
+      event.preventDefault()
+      void load(path)
+    }
+  }
+
   return (
-    <section className="split-pane secondary-pane" aria-label="第二窗格" style={style}>
+    <section
+      className="split-pane secondary-pane"
+      aria-label="第二窗格"
+      style={style}
+      onKeyDown={handlePaneKeyDown}
+    >
       <div className="secondary-toolbar">
         <div className="secondary-row secondary-row-main">
         <button
@@ -387,10 +520,17 @@ export function SecondaryPane({
           }}
           onOpen={openEntry}
           onOpenSelected={() => selectedEntries[0] && openEntry(selectedEntries[0])}
-          onOpenWith={(entry) => void window.trove.openFolderWith(entry.path, opener.id)}
-          onOpenWithMenu={() => undefined}
-          onEntryDragStart={() => undefined}
-          openWithLabel={opener.label}
+          onOpenWith={(entry) =>
+            void window.trove.openFolderWith(entry.path, preferredOpener.id)
+          }
+          onOpenWithMenu={(entry, event) =>
+            setOpenWithMenu({ x: event.clientX, y: event.clientY, entry })
+          }
+          onEntryDragStart={(entry, event) => {
+            event.dataTransfer.effectAllowed = 'copyMove'
+            event.dataTransfer.setData('application/x-trove-paths', JSON.stringify([entry.path]))
+          }}
+          openWithLabel={preferredOpener.label}
           OpenWithIcon={FolderOpen}
           onContextMenu={(event: ReactMouseEvent, entry) => {
             if (entry) selectEntry(entry, entries.indexOf(entry), { toggle: false, range: false })
@@ -406,7 +546,7 @@ export function SecondaryPane({
           }
           onRetry={() => void load(path)}
           onOpenPath={(target) => void window.trove.openPath(target)}
-          onGoHome={() => undefined}
+          onGoHome={() => navigate(initialPath)}
           onGoUp={goUp}
           onClearSearch={() => {
             setQuery('')
@@ -436,6 +576,15 @@ export function SecondaryPane({
           y={menu.y}
           items={contextItems}
           onClose={() => setMenu(null)}
+        />
+      ) : null}
+
+      {openWithMenu ? (
+        <ContextMenu
+          x={openWithMenu.x}
+          y={openWithMenu.y}
+          items={openWithItems}
+          onClose={() => setOpenWithMenu(null)}
         />
       ) : null}
     </section>
