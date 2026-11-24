@@ -1098,7 +1098,7 @@ export default function App() {
           ? await window.trove.copyEntries(paths, destination, policy, id)
           : await window.trove.moveEntries(paths, destination, policy, id)
       if (result.ok) {
-        if (result.undo) setUndoStack((previous) => [...previous, result.undo as FileUndo])
+        setUndoStack([])
         if (kind === 'move') setClipboardState(null)
         await refresh(true)
         setSplitRefresh((previous) => previous + 1)
@@ -1364,6 +1364,7 @@ export default function App() {
     if (!dialog || dialog.kind !== 'delete') return null
     const result = await window.trove.trashPaths(dialog.entries.map((entry) => entry.path))
     if (!result.ok) return result.error ?? '无法删除。'
+    setUndoStack([])
     setDialog(null)
     await loadPath(dialog.tabId, dialogBasePath, {
       historyMode: 'none',
@@ -1377,6 +1378,7 @@ export default function App() {
     if (!dialog || dialog.kind !== 'delete') return null
     const result = await window.trove.deletePaths(dialog.entries.map((entry) => entry.path))
     if (!result.ok) return result.error ?? '无法删除。'
+    setUndoStack([])
     setDialog(null)
     await loadPath(dialog.tabId, dialogBasePath, {
       historyMode: 'none',

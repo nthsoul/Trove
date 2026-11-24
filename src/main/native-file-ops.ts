@@ -2,6 +2,7 @@ import koffi from 'koffi'
 import type { OperationResult } from '../shared/types'
 
 const FOF_ALLOWUNDO = 0x40
+const FOF_RENAMEONCOLLISION = 0x8
 const FOF_NOCONFIRMMKDIR = 0x200
 const FOF_NOCONFIRMATION = 0x10
 const FOF_NOERRORUI = 0x400
@@ -84,7 +85,10 @@ export function nativeCopyMove(
     kind === 'copy' ? 2 : 1,
     paths,
     destination,
-    FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | FOF_NOERRORUI
+    FOF_ALLOWUNDO |
+      FOF_NOCONFIRMMKDIR |
+      FOF_NOERRORUI |
+      (kind === 'copy' ? FOF_RENAMEONCOLLISION : 0)
   )
 }
 
