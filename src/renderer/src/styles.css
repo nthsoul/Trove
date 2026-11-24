@@ -5002,19 +5002,19 @@ button:not(:disabled) {
 
 .commandbar.compact {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 30px 30px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 30px;
   height: auto;
-  min-height: 120px;
+  min-height: 78px;
   flex: 0 0 auto;
   align-items: center;
   justify-content: initial;
-  gap: 3px;
-  padding: 5px 8px;
+  gap: 3px 7px;
+  padding: 6px 8px;
 }
 
 .commandbar.compact .command-row-main {
-  grid-column: 1;
+  grid-column: 1 / -1;
   grid-row: 1;
 }
 
@@ -5024,13 +5024,38 @@ button:not(:disabled) {
 }
 
 .commandbar.compact .command-row-tools {
-  grid-column: 1;
-  grid-row: 3;
-  justify-content: flex-start;
+  grid-column: 2;
+  grid-row: 2;
+  justify-content: flex-end;
 }
 
 .commandbar.compact .search-box {
+  width: min(240px, 100%);
+  flex: 0 1 240px;
+}
+
+.secondary-toolbar {
+  height: 78px;
+  flex: 0 0 78px;
+  align-items: center;
+  padding: 6px 8px;
+}
+
+.secondary-row-main {
   width: 100%;
-  max-width: none;
-  flex: 1 1 auto;
+}
+
+.secondary-path-input {
+  min-width: 0;
+  height: 30px;
+  flex: 1;
+  margin: 0 4px;
+  padding: 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  outline: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-data);
+  font-size: 11px;
 }

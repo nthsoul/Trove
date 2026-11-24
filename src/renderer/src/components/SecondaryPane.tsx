@@ -12,14 +12,10 @@ import {
   Copy,
   FilePlus2,
   FolderOpen,
-  LayoutGrid,
   Pencil,
   RefreshCw,
-  Rows3,
   Scissors,
-  Search,
-  Trash2,
-  X
+  Trash2
 } from 'lucide-react'
 import type {
   DirListing,
@@ -33,6 +29,7 @@ import { sortEntries } from '../lib/format'
 import { filterEntries } from '../lib/search'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 import { Explorer } from './Explorer'
+import { Modal } from './Modal'
 
 interface SecondaryPaneProps {
   initialPath: string
@@ -59,8 +56,6 @@ export function SecondaryPane({
   showHidden,
   opener,
   openers = [],
-  onViewChange,
-  onClose,
   onDropPaths,
   style
 }: SecondaryPaneProps) {
@@ -82,6 +77,13 @@ export function SecondaryPane({
   } | null>(null)
   const [preferredOpener, setPreferredOpener] = useState(opener)
   const [openWithMenu, setOpenWithMenu] = useState<MenuState | null>(null)
+  const [prompt, setPrompt] = useState<{
+    kind: 'folder' | 'file' | 'rename'
+    value: string
+    entry?: FsEntry
+  } | null>(null)
+  const [editingPath, setEditingPath] = useState(false)
+  const [pathValue, setPathValue] = useState(path)
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -251,10 +253,7 @@ export function SecondaryPane({
   }
 
   const makeFile = async (): Promise<void> => {
-    const name = window.prompt('新建文件')
-    if (!name) return
-    await window.trove.createFile({ parent: path, name })
-    await load(path)
+    setPrompt({ kind: 'file', value: '新建文本文档.txt' })
   }
 
   const removeSelected = async (): Promise<void> => {
@@ -268,16 +267,25 @@ export function SecondaryPane({
   const renameSelected = async (): Promise<void> => {
     const target = selectedEntries[0]
     if (!target) return
-    const name = window.prompt('重命名', target.name)
-    if (!name || name === target.name) return
-    await window.trove.renameEntry({ path: target.path, newName: name })
-    await load(path)
+    setPrompt({ kind: 'rename', value: target.name, entry: target })
   }
 
   const makeFolder = async (): Promise<void> => {
-    const name = window.prompt('新建文件夹')
-    if (!name) return
-    await window.trove.makeFolder({ parent: path, name })
+    setPrompt({ kind: 'folder', value: '新建文件夹' })
+  }
+
+  const submitPrompt = async (): Promise<void> => {
+    if (!prompt) return
+    const value = prompt.value.trim()
+    if (!value) return
+    if (prompt.kind === 'rename' && prompt.entry) {
+      await window.trove.renameEntry({ path: prompt.entry.path, newName: value })
+    } else if (prompt.kind === 'folder') {
+      await window.trove.makeFolder({ parent: path, name: value })
+    } else {
+      await window.trove.createFile({ parent: path, name: value })
+    }
+    setPrompt(null)
     await load(path)
   }
 
@@ -451,48 +459,41 @@ export function SecondaryPane({
         >
           <ArrowUp size={15} strokeWidth={1.7} />
         </button>
-        <div className="secondary-path" title={path}>
-          {path}
-        </div>
-        <label className="secondary-search">
-          <Search size={13} strokeWidth={1.7} />
+        {editingPath ? (
           <input
-            ref={searchRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索"
-            spellCheck={false}
+            className="secondary-path-input"
+            autoFocus
+            value={pathValue}
+            onChange={(event) => setPathValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void window.trove
+                  .resolvePath(pathValue)
+                  .then((target) => navigate(target))
+                  .catch(() => undefined)
+                setEditingPath(false)
+              } else if (event.key === 'Escape') {
+                setEditingPath(false)
+              }
+            }}
+            aria-label="第二窗格路径"
           />
-        </label>
-        </div>
-
-        <div className="secondary-row secondary-row-tools">
-        <div className="view-switch" role="group" aria-label="第二窗格视图">
-          <button
-            className={`view-button ${view === 'details' ? 'active' : ''}`}
-            onClick={() => onViewChange('details')}
-            aria-label="详细信息视图"
-          >
-            <Rows3 size={14} strokeWidth={1.7} />
-          </button>
-          <button
-            className={`view-button ${view === 'grid' ? 'active' : ''}`}
-            onClick={() => onViewChange('grid')}
-            aria-label="大图标视图"
-          >
-            <LayoutGrid size={14} strokeWidth={1.7} />
-          </button>
-        </div>
+        ) : (
+          <div className="secondary-path" title={path}>
+            {path}
+          </div>
+        )}
         <button
           className="icon-action"
-          onClick={() => void load(path)}
-          aria-label="刷新"
-          data-tip="刷新"
+          onClick={() => {
+            setPathValue(path)
+            setEditingPath(true)
+          }}
+          aria-label="编辑路径"
+          data-tip="编辑路径"
         >
-          <RefreshCw size={14} strokeWidth={1.7} />
-        </button>
-        <button className="icon-action" onClick={onClose} aria-label="关闭分屏" data-tip="关闭分屏">
-          <X size={14} strokeWidth={1.7} />
+          <Pencil size={14} strokeWidth={1.7} />
         </button>
         </div>
       </div>
@@ -586,6 +587,48 @@ export function SecondaryPane({
           items={openWithItems}
           onClose={() => setOpenWithMenu(null)}
         />
+      ) : null}
+
+      {prompt ? (
+        <Modal
+          title={
+            prompt.kind === 'rename'
+              ? '重命名'
+              : prompt.kind === 'folder'
+                ? '新建文件夹'
+                : '新建文件'
+          }
+          width={390}
+          onClose={() => setPrompt(null)}
+          footer={
+            <>
+              <button className="btn" onClick={() => setPrompt(null)}>
+                取消
+              </button>
+              <button className="btn primary" onClick={() => void submitPrompt()}>
+                确定
+              </button>
+            </>
+          }
+        >
+          <input
+            className="address-input"
+            data-autofocus
+            value={prompt.value}
+            onChange={(event) =>
+              setPrompt((previous) =>
+                previous ? { ...previous, value: event.target.value } : previous
+              )
+            }
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void submitPrompt()
+              }
+            }}
+            aria-label="名称"
+          />
+        </Modal>
       ) : null}
     </section>
   )
