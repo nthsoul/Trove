@@ -222,11 +222,23 @@ export default function App() {
   const [searchScope, setSearchScope] = useState<'current' | 'global'>('current')
   const [activePane, setActivePane] = useState<'primary' | 'secondary'>('primary')
   const [secondaryQuery, setSecondaryQuery] = useState('')
+  const [secondaryState, setSecondaryState] = useState({
+    path: '',
+    canGoBack: false,
+    canGoForward: false,
+    canGoUp: false
+  })
   const secondaryPaneRef = useRef<SecondaryPaneHandle>(null)
   useEffect(() => {
     if (!splitOpen) {
       setActivePane('primary')
       setSecondaryQuery('')
+      setSecondaryState({
+        path: '',
+        canGoBack: false,
+        canGoForward: false,
+        canGoUp: false
+      })
     }
   }, [splitOpen])
   const [clipboardState, setClipboardState] = useState<{
@@ -1268,6 +1280,36 @@ export default function App() {
     [navigate, pinnedKinds, showToast]
   )
 
+  const navigateActive = useCallback(
+    (target: string): void => {
+      if (activePane === 'secondary') {
+        secondaryPaneRef.current?.navigate(target)
+      } else {
+        navigate(target)
+      }
+    },
+    [activePane, navigate]
+  )
+
+  const openPinnedActive = useCallback(
+    async (path: string): Promise<void> => {
+      if (activePane === 'secondary') {
+        secondaryPaneRef.current?.navigate(path)
+        return
+      }
+      await openPinned(path)
+    },
+    [activePane, openPinned]
+  )
+
+  const goHomeActive = useCallback((): void => {
+    if (activePane === 'secondary' && homePath) {
+      secondaryPaneRef.current?.navigate(homePath)
+      return
+    }
+    goHome()
+  }, [activePane, goHome, homePath])
+
   const togglePinned = useCallback(
     (path: string): void => {
       const exists = settings.pinnedFolders.some((item) => samePath(item, path))
@@ -1876,7 +1918,7 @@ export default function App() {
         onPin={toggleWindowPin}
         onNewTab={newTabShortcut}
         onSettings={() => setSettingsOpen(true)}
-        onHome={goHome}
+        onHome={goHomeActive}
       />
 
       <TabBar
@@ -1916,9 +1958,9 @@ export default function App() {
           drives={visibleDrives}
           scanning={indexStatus.scanning}
           indexed={indexStatus.indexed}
-          currentPath={currentPath}
-          onNavigate={navigate}
-          onOpenPinned={openPinned}
+          currentPath={activePane === 'secondary' ? secondaryState.path : currentPath}
+          onNavigate={navigateActive}
+          onOpenPinned={openPinnedActive}
           onUnpin={togglePinned}
           onPinDrop={pinDroppedPath}
           onReorderPinned={reorderPinned}
@@ -1928,21 +1970,23 @@ export default function App() {
           }}
         />
 
-        <div className="split-area">
-        <main
-          className={`content ${terminalOpen ? 'with-terminal' : ''} ${
-            splitOpen && activePane === 'primary' ? 'pane-active' : ''
-          }`}
-          onPointerDown={() => {
-            if (splitOpen) setActivePane('primary')
-          }}
-        >
+        <div className="main-stack">
           <CommandBar
-            path={displayPath}
-            canGoBack={historyIndex > 0}
-            canGoForward={historyIndex >= 0 && historyIndex < history.length - 1}
-            canGoUp={Boolean(listing?.parent ?? dirnamePath(displayPath))}
-            loading={loading}
+            path={activePane === 'secondary' ? secondaryState.path : displayPath}
+            canGoBack={
+              activePane === 'secondary' ? secondaryState.canGoBack : historyIndex > 0
+            }
+            canGoForward={
+              activePane === 'secondary'
+                ? secondaryState.canGoForward
+                : historyIndex >= 0 && historyIndex < history.length - 1
+            }
+            canGoUp={
+              activePane === 'secondary'
+                ? secondaryState.canGoUp
+                : Boolean(listing?.parent ?? dirnamePath(displayPath))
+            }
+            loading={activePane === 'primary' && loading}
             query={activePane === 'secondary' ? secondaryQuery : query}
             view={settings.view}
             detailsOpen={settings.detailsPane}
@@ -1953,10 +1997,22 @@ export default function App() {
             searchScope={searchScope}
             searchRef={searchRef}
             addressFocusToken={addressToken}
-            onBack={() => goHistory(historyIndex - 1)}
-            onForward={() => goHistory(historyIndex + 1)}
-            onUp={goUp}
-            onNavigate={navigate}
+            onBack={() => {
+              if (activePane === 'secondary') secondaryPaneRef.current?.goBack()
+              else goHistory(historyIndex - 1)
+            }}
+            onForward={() => {
+              if (activePane === 'secondary') secondaryPaneRef.current?.goForward()
+              else goHistory(historyIndex + 1)
+            }}
+            onUp={() => {
+              if (activePane === 'secondary') secondaryPaneRef.current?.goUp()
+              else goUp()
+            }}
+            onNavigate={(target) => {
+              if (activePane === 'secondary') secondaryPaneRef.current?.navigate(target)
+              else navigate(target)
+            }}
             onRefresh={() => {
               if (activePane === 'secondary') {
                 secondaryPaneRef.current?.refresh()
@@ -1982,6 +2038,22 @@ export default function App() {
             onToggleSearchScope={toggleSearchScope}
           />
 
+
+        <div className="split-area">
+        <main
+          className={`content ${terminalOpen ? 'with-terminal' : ''} ${
+            splitOpen && activePane === 'primary' ? 'pane-active' : ''
+          }`}
+          onPointerDown={(event) => {
+            if (
+              splitOpen &&
+              event.target instanceof HTMLElement &&
+              event.target.closest('.stage')
+            ) {
+              setActivePane('primary')
+            }
+          }}
+        >
           <div className="stage">
             <Explorer
               listing={listing}
@@ -2018,7 +2090,7 @@ export default function App() {
                   if (!result.ok) showToast(result.error ?? '无法打开这个位置。', 'error')
                 })
               }}
-              onGoHome={goHome}
+              onGoHome={goHomeActive}
               onGoUp={goUp}
               onClearSearch={() => {
                 updateActiveTab({ query: '' })
@@ -2118,12 +2190,14 @@ export default function App() {
             active={activePane === 'secondary'}
             onQueryChange={setSecondaryQuery}
             onActivate={() => setActivePane('secondary')}
+            onStateChange={setSecondaryState}
             onViewChange={(view) => updateSettings({ view })}
             onClose={() => setSplitOpen(false)}
             onDropPaths={handleDropPaths}
             style={{ flexBasis: `calc(${splitRatio * 100}% - 3px)` }}
           />
         ) : null}
+        </div>
         </div>
       </div>
 

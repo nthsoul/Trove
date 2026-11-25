@@ -5,9 +5,6 @@ import type {
   MouseEvent as ReactMouseEvent
 } from 'react'
 import {
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
   ClipboardPaste,
   Copy,
   FilePlus2,
@@ -41,6 +38,12 @@ interface SecondaryPaneProps {
   active: boolean
   onQueryChange: (query: string) => void
   onActivate: () => void
+  onStateChange?: (state: {
+    path: string
+    canGoBack: boolean
+    canGoForward: boolean
+    canGoUp: boolean
+  }) => void
   onViewChange: (view: ViewMode) => void
 
   onClose: () => void
@@ -51,6 +54,10 @@ interface SecondaryPaneProps {
 export interface SecondaryPaneHandle {
   refresh: () => void
   focus: () => void
+  navigate: (path: string) => void
+  goBack: () => void
+  goForward: () => void
+  goUp: () => void
 }
 
 interface MenuState {
@@ -71,6 +78,7 @@ export const SecondaryPane = forwardRef<SecondaryPaneHandle, SecondaryPaneProps>
       active,
       onQueryChange,
       onActivate,
+      onStateChange,
       onDropPaths,
       style
     }: SecondaryPaneProps,
@@ -98,8 +106,6 @@ export const SecondaryPane = forwardRef<SecondaryPaneHandle, SecondaryPaneProps>
     value: string
     entry?: FsEntry
   } | null>(null)
-  const [editingPath, setEditingPath] = useState(false)
-  const [pathValue, setPathValue] = useState(path)
 
   useEffect(() => {
     setPreferredOpener(opener)
@@ -125,17 +131,6 @@ export const SecondaryPane = forwardRef<SecondaryPaneHandle, SecondaryPaneProps>
       setLoading(false)
     }
   }, [])
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      refresh: () => void load(path),
-      focus: () => {
-        document.querySelector<HTMLElement>('.secondary-pane .rows-scroll')?.focus()
-      }
-    }),
-    [load, path]
-  )
 
   const requestSize = useCallback((target: string): void => {
     setSizes((previous) =>
@@ -186,6 +181,30 @@ export const SecondaryPane = forwardRef<SecondaryPaneHandle, SecondaryPaneProps>
   const goUp = (): void => {
     if (listing?.parent) navigate(listing.parent)
   }
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      refresh: () => void load(path),
+      focus: () => {
+        document.querySelector<HTMLElement>('.secondary-pane .rows-scroll')?.focus()
+      },
+      navigate,
+      goBack: () => goHistory(index - 1),
+      goForward: () => goHistory(index + 1),
+      goUp
+    }),
+    [goHistory, goUp, index, load, navigate, path]
+  )
+
+  useEffect(() => {
+    onStateChange?.({
+      path,
+      canGoBack: index > 0,
+      canGoForward: index < history.length - 1,
+      canGoUp: Boolean(listing?.parent)
+    })
+  }, [history.length, index, listing?.parent, onStateChange, path])
 
   const entries = useMemo(() => {
     const visible = (listing?.entries ?? []).filter(
@@ -457,74 +476,6 @@ export const SecondaryPane = forwardRef<SecondaryPaneHandle, SecondaryPaneProps>
       onPointerDown={onActivate}
       onKeyDown={handlePaneKeyDown}
     >
-      <div className="secondary-toolbar">
-        <div className="secondary-row secondary-row-main">
-        <button
-          className="icon-action"
-          onClick={() => goHistory(index - 1)}
-          disabled={index === 0}
-          aria-label="后退"
-          data-tip="后退"
-        >
-          <ArrowLeft size={15} strokeWidth={1.7} />
-        </button>
-        <button
-          className="icon-action"
-          onClick={() => goHistory(index + 1)}
-          disabled={index >= history.length - 1}
-          aria-label="前进"
-          data-tip="前进"
-        >
-          <ArrowRight size={15} strokeWidth={1.7} />
-        </button>
-        <button
-          className="icon-action"
-          onClick={goUp}
-          disabled={!listing?.parent}
-          aria-label="上一级"
-          data-tip="上一级"
-        >
-          <ArrowUp size={15} strokeWidth={1.7} />
-        </button>
-        {editingPath ? (
-          <input
-            className="secondary-path-input"
-            autoFocus
-            value={pathValue}
-            onChange={(event) => setPathValue(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                void window.trove
-                  .resolvePath(pathValue)
-                  .then((target) => navigate(target))
-                  .catch(() => undefined)
-                setEditingPath(false)
-              } else if (event.key === 'Escape') {
-                setEditingPath(false)
-              }
-            }}
-            aria-label="第二窗格路径"
-          />
-        ) : (
-          <div className="secondary-path" title={path}>
-            {path}
-          </div>
-        )}
-        <button
-          className="icon-action"
-          onClick={() => {
-            setPathValue(path)
-            setEditingPath(true)
-          }}
-          aria-label="编辑路径"
-          data-tip="编辑路径"
-        >
-          <Pencil size={14} strokeWidth={1.7} />
-        </button>
-        </div>
-      </div>
-
       <div className="secondary-body">
         <Explorer
           listing={listing}
