@@ -1445,11 +1445,7 @@ export default function App() {
     (event: ReactMouseEvent, entry: FsEntry | null): void => {
       event.preventDefault()
       setOpenWithMenu(null)
-      if (entry) {
-        if (!selection.has(entry.path)) {
-          setSelection(new Set([entry.path]))
-          setAnchorPath(entry.path)
-        }
+      if (entry && selection.has(entry.path)) {
         setContextMenu({ x: event.clientX, y: event.clientY, entry })
       } else {
         setSelection(new Set())

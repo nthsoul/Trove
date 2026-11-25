@@ -341,7 +341,38 @@ export const SecondaryPane = forwardRef<SecondaryPaneHandle, SecondaryPaneProps>
       : []
   const menuSingle = menuTargets.length === 1 ? menuTargets[0] : null
   const contextItems: MenuEntry[] = menu
-    ? [
+    ? menuTargets.length === 0
+      ? [
+          {
+            id: 'secondary-paste',
+            label: '粘贴',
+            icon: ClipboardPaste,
+            shortcut: 'Ctrl V',
+            disabled: !clipboard,
+            onSelect: pasteInto
+          },
+          { id: 'secondary-sep-empty', separator: true },
+          {
+            id: 'secondary-new-folder',
+            label: '新建文件夹',
+            icon: FolderOpen,
+            onSelect: () => void makeFolder()
+          },
+          {
+            id: 'secondary-new-file',
+            label: '新建文件',
+            icon: FilePlus2,
+            onSelect: () => void makeFile()
+          },
+          {
+            id: 'secondary-refresh',
+            label: '刷新',
+            icon: RefreshCw,
+            shortcut: 'F5',
+            onSelect: () => void load(path)
+          }
+        ]
+      : [
         {
           id: 'secondary-open',
           label: menu.entry?.isDirectory ? '打开文件夹' : '打开',
@@ -512,8 +543,14 @@ export const SecondaryPane = forwardRef<SecondaryPaneHandle, SecondaryPaneProps>
           openWithLabel={preferredOpener.label}
           OpenWithIcon={FolderOpen}
           onContextMenu={(event: ReactMouseEvent, entry) => {
-            if (entry) selectEntry(entry, entries.indexOf(entry), { toggle: false, range: false })
-            setMenu({ x: event.clientX, y: event.clientY, entry })
+            event.preventDefault()
+            if (entry && selection.has(entry.path)) {
+              setMenu({ x: event.clientX, y: event.clientY, entry })
+            } else {
+              setSelection(new Set())
+              setAnchorPath(null)
+              setMenu({ x: event.clientX, y: event.clientY, entry: null })
+            }
           }}
           onRequestSize={requestSize}
           onSort={(key) =>
