@@ -53,7 +53,7 @@ import { DeleteDialog, NewFolderDialog, RenameDialog } from './components/FileDi
 import { NewFileDialog } from './components/NewFileDialog'
 import { OperationPanel } from './components/OperationPanel'
 import { SettingsPanel } from './components/SettingsPanel'
-import { SecondaryPane } from './components/SecondaryPane'
+import { SecondaryPane, type SecondaryPaneHandle } from './components/SecondaryPane'
 import { Sidebar } from './components/Sidebar'
 import { StatusBar } from './components/StatusBar'
 import { TabBar } from './components/TabBar'
@@ -220,6 +220,15 @@ export default function App() {
   const [recursiveSearching, setRecursiveSearching] = useState(false)
   const [searchRefresh, setSearchRefresh] = useState(0)
   const [searchScope, setSearchScope] = useState<'current' | 'global'>('current')
+  const [activePane, setActivePane] = useState<'primary' | 'secondary'>('primary')
+  const [secondaryQuery, setSecondaryQuery] = useState('')
+  const secondaryPaneRef = useRef<SecondaryPaneHandle>(null)
+  useEffect(() => {
+    if (!splitOpen) {
+      setActivePane('primary')
+      setSecondaryQuery('')
+    }
+  }, [splitOpen])
   const [clipboardState, setClipboardState] = useState<{
     mode: 'copy' | 'cut'
     paths: string[]
@@ -1920,14 +1929,21 @@ export default function App() {
         />
 
         <div className="split-area">
-        <main className={`content ${terminalOpen ? 'with-terminal' : ''}`}>
+        <main
+          className={`content ${terminalOpen ? 'with-terminal' : ''} ${
+            splitOpen && activePane === 'primary' ? 'pane-active' : ''
+          }`}
+          onPointerDown={() => {
+            if (splitOpen) setActivePane('primary')
+          }}
+        >
           <CommandBar
             path={displayPath}
             canGoBack={historyIndex > 0}
             canGoForward={historyIndex >= 0 && historyIndex < history.length - 1}
             canGoUp={Boolean(listing?.parent ?? dirnamePath(displayPath))}
             loading={loading}
-            query={query}
+            query={activePane === 'secondary' ? secondaryQuery : query}
             view={settings.view}
             detailsOpen={settings.detailsPane}
             showHidden={settings.showHidden}
@@ -1941,8 +1957,18 @@ export default function App() {
             onForward={() => goHistory(historyIndex + 1)}
             onUp={goUp}
             onNavigate={navigate}
-            onRefresh={() => void refresh(true)}
+            onRefresh={() => {
+              if (activePane === 'secondary') {
+                secondaryPaneRef.current?.refresh()
+              } else {
+                void refresh(true)
+              }
+            }}
             onQueryChange={(next) => {
+              if (activePane === 'secondary') {
+                setSecondaryQuery(next)
+                return
+              }
               updateActiveTab({ query: next })
               setSelection(new Set())
               setAnchorPath(null)
@@ -2081,12 +2107,17 @@ export default function App() {
 
         {splitOpen && splitPath ? (
           <SecondaryPane
+            ref={secondaryPaneRef}
             key={`${splitPath}-${splitRefresh}`}
             initialPath={splitPath}
             view={settings.view}
             showHidden={settings.showHidden}
             opener={preferredOpener}
             openers={folderOpeners}
+            query={secondaryQuery}
+            active={activePane === 'secondary'}
+            onQueryChange={setSecondaryQuery}
+            onActivate={() => setActivePane('secondary')}
             onViewChange={(view) => updateSettings({ view })}
             onClose={() => setSplitOpen(false)}
             onDropPaths={handleDropPaths}

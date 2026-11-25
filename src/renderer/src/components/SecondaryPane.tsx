@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import type {
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
@@ -37,11 +37,20 @@ interface SecondaryPaneProps {
   showHidden: boolean
   opener: FolderOpener
   openers?: FolderOpener[]
+  query: string
+  active: boolean
+  onQueryChange: (query: string) => void
+  onActivate: () => void
   onViewChange: (view: ViewMode) => void
 
   onClose: () => void
   onDropPaths?: (destination: string, paths: string[], copy: boolean) => void
   style?: CSSProperties
+}
+
+export interface SecondaryPaneHandle {
+  refresh: () => void
+  focus: () => void
 }
 
 interface MenuState {
@@ -50,22 +59,29 @@ interface MenuState {
   entry: FsEntry | null
 }
 
-export function SecondaryPane({
-  initialPath,
-  view,
-  showHidden,
-  opener,
-  openers = [],
-  onDropPaths,
-  style
-}: SecondaryPaneProps) {
+export const SecondaryPane = forwardRef<SecondaryPaneHandle, SecondaryPaneProps>(
+  function SecondaryPane(
+    {
+      initialPath,
+      view,
+      showHidden,
+      opener,
+      openers = [],
+      query,
+      active,
+      onQueryChange,
+      onActivate,
+      onDropPaths,
+      style
+    }: SecondaryPaneProps,
+    ref
+  ) {
   const [history, setHistory] = useState<string[]>([initialPath])
   const [index, setIndex] = useState(0)
   const path = history[index]
   const [listing, setListing] = useState<DirListing | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
   const [selection, setSelection] = useState<Set<string>>(new Set())
   const [anchorPath, setAnchorPath] = useState<string | null>(null)
   const [sort, setSort] = useState<SortState>({ key: 'name', direction: 'asc' })
@@ -84,7 +100,6 @@ export function SecondaryPane({
   } | null>(null)
   const [editingPath, setEditingPath] = useState(false)
   const [pathValue, setPathValue] = useState(path)
-  const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setPreferredOpener(opener)
@@ -110,6 +125,17 @@ export function SecondaryPane({
       setLoading(false)
     }
   }, [])
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      refresh: () => void load(path),
+      focus: () => {
+        document.querySelector<HTMLElement>('.secondary-pane .rows-scroll')?.focus()
+      }
+    }),
+    [load, path]
+  )
 
   const requestSize = useCallback((target: string): void => {
     setSizes((previous) =>
@@ -425,9 +451,10 @@ export function SecondaryPane({
 
   return (
     <section
-      className="split-pane secondary-pane"
+      className={`split-pane secondary-pane ${active ? 'is-active' : ''}`}
       aria-label="第二窗格"
       style={style}
+      onPointerDown={onActivate}
       onKeyDown={handlePaneKeyDown}
     >
       <div className="secondary-toolbar">
@@ -550,8 +577,7 @@ export function SecondaryPane({
           onGoHome={() => navigate(initialPath)}
           onGoUp={goUp}
           onClearSearch={() => {
-            setQuery('')
-            searchRef.current?.focus()
+            onQueryChange('')
           }}
           onNewFolder={() => void makeFolder()}
           onRename={() => void renameSelected()}
@@ -632,4 +658,4 @@ export function SecondaryPane({
       ) : null}
     </section>
   )
-}
+})

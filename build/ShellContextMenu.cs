@@ -262,7 +262,7 @@ internal static class Program
             if (hasDirectory) baiduBlocked = BlockBaiduFolderHandler();
 
             hMenu = CreatePopupMenu();
-            uint flags = 0x0100; // CMF_EXTENDEDVERBS: the full Windows 11 menu.
+            uint flags = 0; // Classic shell menu: much faster than the full Win11 extended menu.
             int query = contextMenu.QueryContextMenu(hMenu, 0, 1, 0x7FFF, flags);
             if (query < 0) return;
 
