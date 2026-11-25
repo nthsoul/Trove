@@ -5078,7 +5078,17 @@ button:not(:disabled) {
 .content.pane-active,
 .secondary-pane.is-active {
   background: color-mix(in srgb, var(--accent) 4%, var(--surface));
-  box-shadow: inset 0 0 0 3px var(--accent);
+  box-shadow: none;
+}
+
+.content.pane-active::after,
+.secondary-pane.is-active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  border: 3px solid var(--accent-strong);
+  pointer-events: none;
 }
 
 .main-stack {
@@ -5097,4 +5107,9 @@ button:not(:disabled) {
 .main-stack > .split-area {
   flex: 1;
   min-height: 0;
+}
+
+.content,
+.secondary-pane {
+  position: relative;
 }
