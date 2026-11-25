@@ -210,7 +210,6 @@ export default function App() {
   const [splitOpen, setSplitOpen] = useState(false)
   const [splitPath, setSplitPath] = useState('')
   const [splitRatio, setSplitRatio] = useState(0.5)
-  const [splitRefresh, setSplitRefresh] = useState(0)
   const [terminalTabs, setTerminalTabs] = useState<Set<string>>(() => new Set())
   const [pinnedTabIds, setPinnedTabIds] = useState<Set<string>>(() => new Set())
   const terminalOpen = terminalTabs.has(activeTabId)
@@ -1122,7 +1121,7 @@ export default function App() {
         setUndoStack([])
         if (kind === 'move') setClipboardState(null)
         await refresh(true)
-        setSplitRefresh((previous) => previous + 1)
+        secondaryPaneRef.current?.refresh()
         setSearchRefresh((previous) => previous + 1)
         showToast(kind === 'copy' ? '复制完成' : '移动完成')
       } else if (!result.cancelled) {
@@ -2180,7 +2179,7 @@ export default function App() {
         {splitOpen && splitPath ? (
           <SecondaryPane
             ref={secondaryPaneRef}
-            key={`${splitPath}-${splitRefresh}`}
+            key={splitPath}
             initialPath={splitPath}
             view={settings.view}
             showHidden={settings.showHidden}
