@@ -199,10 +199,13 @@ function DetailsRow({
       title={entry.path}
       data-path={entry.path}
       data-directory={entry.isDirectory ? 'true' : 'false'}
-      draggable
+      draggable={!editingName}
       onDragStart={(event) => onEntryDragStart(entry, event)}
       onMouseDown={(event) => {
         if (event.button !== 0) return
+        if (event.target instanceof HTMLElement && event.target.closest('.row-rename-input')) {
+          return
+        }
         event.currentTarget
           .closest<HTMLElement>('.rows-scroll, .grid-scroll')
           ?.focus()
@@ -271,13 +274,17 @@ function DetailsRow({
               autoFocus
               value={nameDraft}
               onChange={(event) => setNameDraft(event.target.value)}
+              onMouseDown={(event) => event.stopPropagation()}
+              onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => event.stopPropagation()}
+              onDoubleClick={(event) => event.stopPropagation()}
               onFocus={(event) => {
                 const dot = entry.name.lastIndexOf('.')
                 event.currentTarget.setSelectionRange(0, dot > 0 ? dot : entry.name.length)
               }}
               onBlur={() => void commitName()}
               onKeyDown={(event) => {
+                event.stopPropagation()
                 if (event.key === 'Enter') {
                   event.preventDefault()
                   void commitName()
@@ -678,6 +685,12 @@ export function Explorer(props: ExplorerProps) {
 
   const handleKeyDown = (event: ReactKeyboardEvent): void => {
     if (event.defaultPrevented) return
+    if (
+      event.target instanceof HTMLElement &&
+      (event.target.matches('input, textarea, select') || event.target.isContentEditable)
+    ) {
+      return
+    }
     const current = anchorIndex >= 0 ? anchorIndex : selection.size === 0 ? -1 : 0
     switch (event.key) {
       case 'ArrowDown':
