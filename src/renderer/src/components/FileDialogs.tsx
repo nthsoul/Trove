@@ -203,7 +203,12 @@ export function DeleteDialog({
               {busy ? '正在删除…' : '永久删除'}
             </button>
           ) : (
-            <button className="btn primary" onClick={() => void submit()} disabled={busy}>
+            <button
+              className="btn primary"
+              data-autofocus
+              onClick={() => void submit()}
+              disabled={busy}
+            >
               {busy ? '正在移至回收站…' : '移至回收站'}
             </button>
           )}

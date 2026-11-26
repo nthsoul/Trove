@@ -1479,6 +1479,24 @@ export default function App() {
   )
 
   useEffect(() => {
+    const paths = [displayPath, splitOpen ? secondaryState.path : ''].filter(
+      (path): path is string => Boolean(path)
+    )
+    for (const path of paths) void window.trove.watchDirectory(path)
+    const unsubscribe = window.trove.onDirectoryChanged((changed) => {
+      if (samePath(changed, displayPath)) {
+        void refresh(false)
+      } else if (splitOpen && samePath(changed, secondaryState.path)) {
+        secondaryPaneRef.current?.refresh()
+      }
+    })
+    return () => {
+      unsubscribe()
+      for (const path of paths) void window.trove.unwatchDirectory(path)
+    }
+  }, [displayPath, refresh, secondaryState.path, splitOpen])
+
+  useEffect(() => {
     const handler = (event: KeyboardEvent): void => {
       if (event.defaultPrevented) return
       const target = event.target

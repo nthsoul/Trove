@@ -37,6 +37,7 @@ import {
 } from './fs-service'
 import { SettingsStore } from './settings'
 import { showNativeContextMenu } from './native-menu'
+import { watchDirectory, unwatchDirectory } from './watchers'
 import { disposeAllTerminals, registerTerminalIpc } from './terminal'
 import { scanDiskUsage } from './tools'
 import {
@@ -402,6 +403,14 @@ function registerIpc(): void {
 
   ipcMain.handle('fs:get-file-clipboard', async () => {
     return readFileClipboard()
+  })
+
+  ipcMain.handle('fs:watch-directory', async (_event, target: string) => {
+    if (typeof target === 'string' && target) watchDirectory(target)
+  })
+
+  ipcMain.handle('fs:unwatch-directory', async (_event, target: string) => {
+    if (typeof target === 'string' && target) unwatchDirectory(target)
   })
 
   ipcMain.handle('tools:disk-usage', async (_event, target: string, forceLive?: boolean) => {

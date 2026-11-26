@@ -267,6 +267,9 @@ export interface TroveApi {
   readClipboard(): Promise<string>
   setFileClipboard(paths: string[], mode: 'copy' | 'cut'): Promise<OperationResult>
   getFileClipboard(): Promise<FileClipboardResult>
+  watchDirectory(path: string): Promise<void>
+  unwatchDirectory(path: string): Promise<void>
+  onDirectoryChanged(callback: (path: string) => void): () => void
   copyEntries(
     paths: string[],
     destination: string,

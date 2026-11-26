@@ -26,9 +26,9 @@ export function Modal({
 
   useEffect(() => {
     const element = dialogRef.current
-    const focusable = element?.querySelector<HTMLElement>(
-      '[data-autofocus], input, button:not(.dialog-close)'
-    )
+    const focusable =
+      element?.querySelector<HTMLElement>('[data-autofocus]') ??
+      element?.querySelector<HTMLElement>('input, button:not(.dialog-close)')
     focusable?.focus()
     if (focusable instanceof HTMLInputElement) focusable.select()
   }, [])

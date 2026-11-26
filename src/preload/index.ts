@@ -67,6 +67,9 @@ const api: TroveApi = {
     ipcRenderer.invoke('fs:set-file-clipboard', paths, mode) as Promise<OperationResult>,
   getFileClipboard: () =>
     ipcRenderer.invoke('fs:get-file-clipboard') as Promise<FileClipboardResult>,
+  watchDirectory: (path) => ipcRenderer.invoke('fs:watch-directory', path) as Promise<void>,
+  unwatchDirectory: (path) => ipcRenderer.invoke('fs:unwatch-directory', path) as Promise<void>,
+  onDirectoryChanged: (callback) => subscribe<string>('fs:directory-changed', callback),
   copyEntries: (paths, destination, policy, operationId) =>
     ipcRenderer.invoke('fs:copy-entries', paths, destination, policy, operationId) as Promise<FileOperationResult>,
   moveEntries: (paths, destination, policy, operationId) =>
