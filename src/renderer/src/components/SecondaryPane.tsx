@@ -315,6 +315,13 @@ export const SecondaryPane = forwardRef<SecondaryPaneHandle, SecondaryPaneProps>
     setPrompt({ kind: 'rename', value: target.name, entry: target })
   }
 
+  const renameEntryInline = async (entry: FsEntry, newName: string): Promise<boolean> => {
+    const result = await window.trove.renameEntry({ path: entry.path, newName })
+    if (!result.ok) return false
+    await load(path)
+    return true
+  }
+
   const makeFolder = async (): Promise<void> => {
     setPrompt({ kind: 'folder', value: '新建文件夹' })
   }
@@ -569,6 +576,7 @@ export const SecondaryPane = forwardRef<SecondaryPaneHandle, SecondaryPaneProps>
           }}
           onNewFolder={() => void makeFolder()}
           onRename={() => void renameSelected()}
+          onRenameEntry={renameEntryInline}
           onDelete={() => void removeSelected()}
           onCopyPath={copyPath}
           columnStorageKey="trove.columnWidths.secondary.v1"

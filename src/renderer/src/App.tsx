@@ -1335,6 +1335,28 @@ export default function App() {
     setDialog({ kind: 'rename', entry: selectedEntries[0], tabId: activeTab.id })
   }, [activeTab.id, selectedEntries])
 
+  const renameEntryInline = useCallback(
+    async (entry: FsEntry, newName: string): Promise<boolean> => {
+      const result = await window.trove.renameEntry({
+        path: entry.path,
+        newName
+      })
+      if (!result.ok) {
+        showToast(result.error ?? '无法重命名。', 'error')
+        return false
+      }
+      const newPath = result.path ?? entry.path
+      setUndoStack((previous) => [...previous, { kind: 'rename', from: entry.path, to: newPath }])
+      await loadPath(activeTab.id, listing?.path ?? displayPath, {
+        historyMode: 'none',
+        selectPaths: [newPath]
+      })
+      showToast('已重命名')
+      return true
+    },
+    [activeTab.id, displayPath, listing?.path, loadPath, showToast]
+  )
+
   const openDeleteDialog = useCallback((permanent = false): void => {
     if (selectedEntries.length === 0) return
     setDialog({ kind: 'delete', entries: selectedEntries, tabId: activeTab.id, permanent })
@@ -2093,6 +2115,7 @@ export default function App() {
               }}
               onNewFolder={() => setDialog({ kind: 'mkdir', tabId: activeTab.id })}
               onRename={openRenameDialog}
+              onRenameEntry={renameEntryInline}
               onDelete={openDeleteDialog}
               onCopyPath={() => copyPath(selectedEntries.map((entry) => entry.path).join('\r\n'))}
               onDropPaths={handleDropPaths}

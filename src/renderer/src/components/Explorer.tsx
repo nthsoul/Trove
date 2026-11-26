@@ -112,6 +112,7 @@ interface ExplorerProps {
   onClearSearch: () => void
   onNewFolder: () => void
   onRename: () => void
+  onRenameEntry: (entry: FsEntry, newName: string) => Promise<boolean>
   onDelete: () => void
   onCopyPath: () => void
   columnStorageKey?: string
@@ -132,6 +133,7 @@ interface RowProps {
   onOpenWith: ExplorerProps['onOpenWith']
   onOpenWithMenu: ExplorerProps['onOpenWithMenu']
   onEntryDragStart: ExplorerProps['onEntryDragStart']
+  onRenameEntry: ExplorerProps['onRenameEntry']
   openWithLabel: string
   OpenWithIcon: LucideIcon
   showPath: boolean
@@ -150,6 +152,7 @@ function DetailsRow({
   onOpenWith,
   onOpenWithMenu,
   onEntryDragStart,
+  onRenameEntry,
   openWithLabel,
   OpenWithIcon,
   showPath
@@ -161,6 +164,30 @@ function DetailsRow({
   const size = sizeOf(entry, sizeInfo ? { [entry.path]: sizeInfo } : {})
   const pending = sizeInfo?.status === 'pending'
   const failed = sizeInfo?.status === 'error'
+  const [editingName, setEditingName] = useState(false)
+  const [nameDraft, setNameDraft] = useState(entry.name)
+  const renameTimer = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (renameTimer.current !== null) window.clearTimeout(renameTimer.current)
+    }
+  }, [])
+
+  const commitName = async (): Promise<void> => {
+    const next = nameDraft.trim()
+    if (!next || next === entry.name) {
+      setEditingName(false)
+      return
+    }
+    const ok = await onRenameEntry(entry, next)
+    if (ok) setEditingName(false)
+  }
+
+  const beginNameEdit = (): void => {
+    setNameDraft(entry.name)
+    setEditingName(true)
+  }
 
   return (
     <div
@@ -182,13 +209,31 @@ function DetailsRow({
       }}
       onClick={(event) => {
         event.stopPropagation()
+        const wasSelected = selected
         onSelect(entry, index, {
           toggle: event.ctrlKey || event.metaKey,
           range: event.shiftKey
         })
+        if (
+          wasSelected &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.shiftKey &&
+          !editingName
+        ) {
+          if (renameTimer.current !== null) window.clearTimeout(renameTimer.current)
+          renameTimer.current = window.setTimeout(() => {
+            renameTimer.current = null
+            beginNameEdit()
+          }, 240)
+        }
       }}
       onDoubleClick={(event) => {
         event.stopPropagation()
+        if (renameTimer.current !== null) {
+          window.clearTimeout(renameTimer.current)
+          renameTimer.current = null
+        }
         onOpen(entry)
       }}
       onContextMenu={(event) => {
@@ -220,7 +265,33 @@ function DetailsRow({
           <FileIcon entry={entry} />
         </span>
         <span className="row-name-wrap">
-          <span className="row-name">{entry.name}</span>
+          {editingName ? (
+            <input
+              className="row-rename-input"
+              autoFocus
+              value={nameDraft}
+              onChange={(event) => setNameDraft(event.target.value)}
+              onClick={(event) => event.stopPropagation()}
+              onFocus={(event) => {
+                const dot = entry.name.lastIndexOf('.')
+                event.currentTarget.setSelectionRange(0, dot > 0 ? dot : entry.name.length)
+              }}
+              onBlur={() => void commitName()}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  void commitName()
+                } else if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setNameDraft(entry.name)
+                  setEditingName(false)
+                }
+              }}
+              aria-label="重命名"
+            />
+          ) : (
+            <span className="row-name">{entry.name}</span>
+          )}
           {showPath ? (
             <span className="row-path">
               {entry.path.slice(0, Math.max(0, entry.path.length - entry.name.length - 1))}
@@ -424,6 +495,7 @@ export function Explorer(props: ExplorerProps) {
     onClearSearch,
     onNewFolder,
     onRename,
+    onRenameEntry,
     onDelete,
     onCopyPath,
     columnStorageKey = COLUMN_STORAGE_KEY,
@@ -725,7 +797,10 @@ export function Explorer(props: ExplorerProps) {
     }
     if (entries.length === 0) {
       return (
-        <div className="content-state">
+        <div
+          className="content-state"
+          onContextMenu={(event) => onContextMenu(event, null)}
+        >
           <div className="state-icon folder">
             <FolderX size={30} strokeWidth={1.35} />
           </div>
@@ -936,6 +1011,7 @@ export function Explorer(props: ExplorerProps) {
                         onOpenWith={onOpenWith}
                         onOpenWithMenu={onOpenWithMenu}
                         onEntryDragStart={onEntryDragStart}
+                        onRenameEntry={onRenameEntry}
                         openWithLabel={openWithLabel}
                         OpenWithIcon={OpenWithIcon}
                         showPath={showPath}
