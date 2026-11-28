@@ -1,7 +1,7 @@
 {
   "name": "trove-file-browser",
   "productName": "Trove",
-  "version": "1.8.3",
+  "version": "1.8.4",
   "description": "Trove — 一个安静、精致的 Windows 文件浏览器",
   "main": "./out/main/index.js",
   "author": "Trove",
@@ -17,6 +17,7 @@
     "dist:dir": "npm run build && electron-builder --win --dir",
     "installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ship.ps1 -BuildOnly",
     "ship": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ship.ps1",
+    "release": "npm run build && electron-builder --win nsis --publish always",
     "e2e": "node scripts/e2e.mjs",
     "tabs": "node scripts/tabs-test.mjs",
     "features": "node scripts/features-test.mjs",
@@ -33,6 +34,7 @@
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
+    "electron-updater": "^6.8.11",
     "koffi": "^3.3.8",
     "lucide-react": "^1.77.0",
     "node-pty": "^1.1.0",
@@ -113,6 +115,14 @@
         "en_US"
       ],
       "language": "2052"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "nthsoul",
+        "repo": "Trove",
+        "releaseType": "release"
+      }
+    ]
   }
 }

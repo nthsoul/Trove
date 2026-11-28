@@ -41,6 +41,13 @@ import { watchDirectory, unwatchDirectory } from './watchers'
 import { disposeAllTerminals, registerTerminalIpc } from './terminal'
 import { scanDiskUsage } from './tools'
 import {
+  checkForUpdates,
+  downloadUpdate,
+  getUpdateStatus,
+  initUpdater,
+  installUpdate
+} from './updater'
+import {
   cancelFileOperation,
   createFile,
   undoFileOperation
@@ -413,6 +420,11 @@ function registerIpc(): void {
     if (typeof target === 'string' && target) unwatchDirectory(target)
   })
 
+  ipcMain.handle('update:check', async () => checkForUpdates())
+  ipcMain.handle('update:status', async () => getUpdateStatus())
+  ipcMain.handle('update:download', async () => downloadUpdate())
+  ipcMain.handle('update:install', async () => installUpdate())
+
   ipcMain.handle('tools:disk-usage', async (_event, target: string, forceLive?: boolean) => {
     if (typeof target !== 'string' || !target) {
       throw new Error('路径无效。')
@@ -613,6 +625,7 @@ async function start(): Promise<void> {
     process.argv.includes('--autostart') && settingsStore.get().autoLaunch
   windows.create(initial, startHidden)
   createTray()
+  initUpdater()
   void enumerateDrives().then((drives) => {
     // Build the search index silently while the user browses; hidden and network drives are excluded.
     startGlobalScan(scanRootsFor(drives))

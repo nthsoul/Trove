@@ -60,6 +60,7 @@ import { TabBar } from './components/TabBar'
 import { TerminalPanel } from './components/TerminalPanel'
 import { TitleBar } from './components/TitleBar'
 import { Toast, type ToastMessage } from './components/Toast'
+import { UpdateNotice } from './components/UpdateNotice'
 import { UsagePanel } from './components/UsagePanel'
 import {
   basenamePath,
@@ -2335,6 +2336,7 @@ export default function App() {
         />
       ) : null}
 
+      <UpdateNotice />
       <Toast toast={toast} onDismiss={dismissToast} />
     </div>
   )

@@ -24,6 +24,7 @@ import type {
   TerminalDataEvent,
   TerminalExitEvent,
   TroveApi,
+  UpdateStatus,
   WindowStateInfo
 } from '../shared/types'
 
@@ -70,6 +71,11 @@ const api: TroveApi = {
   watchDirectory: (path) => ipcRenderer.invoke('fs:watch-directory', path) as Promise<void>,
   unwatchDirectory: (path) => ipcRenderer.invoke('fs:unwatch-directory', path) as Promise<void>,
   onDirectoryChanged: (callback) => subscribe<string>('fs:directory-changed', callback),
+  checkForUpdates: () => ipcRenderer.invoke('update:check') as Promise<UpdateStatus>,
+  getUpdateStatus: () => ipcRenderer.invoke('update:status') as Promise<UpdateStatus>,
+  downloadUpdate: () => ipcRenderer.invoke('update:download') as Promise<void>,
+  installUpdate: () => ipcRenderer.invoke('update:install') as Promise<void>,
+  onUpdateStatus: (callback) => subscribe<UpdateStatus>('update:status', callback),
   copyEntries: (paths, destination, policy, operationId) =>
     ipcRenderer.invoke('fs:copy-entries', paths, destination, policy, operationId) as Promise<FileOperationResult>,
   moveEntries: (paths, destination, policy, operationId) =>

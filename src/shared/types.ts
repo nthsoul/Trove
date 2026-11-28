@@ -118,6 +118,21 @@ export interface FileClipboardResult {
   mode: 'copy' | 'cut'
 }
 
+export interface UpdateStatus {
+  state:
+    | 'idle'
+    | 'checking'
+    | 'available'
+    | 'not-available'
+    | 'downloading'
+    | 'downloaded'
+    | 'error'
+  version?: string
+  percent?: number
+  message?: string
+}
+
+
 export interface RenameRequest {
   path: string
   newName: string
@@ -270,6 +285,11 @@ export interface TroveApi {
   watchDirectory(path: string): Promise<void>
   unwatchDirectory(path: string): Promise<void>
   onDirectoryChanged(callback: (path: string) => void): () => void
+  checkForUpdates(): Promise<UpdateStatus>
+  getUpdateStatus(): Promise<UpdateStatus>
+  downloadUpdate(): Promise<void>
+  installUpdate(): Promise<void>
+  onUpdateStatus(callback: (status: UpdateStatus) => void): () => void
   copyEntries(
     paths: string[],
     destination: string,
