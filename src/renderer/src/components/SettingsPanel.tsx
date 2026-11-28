@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import {
   Check,
   ExternalLink,
@@ -5,9 +6,10 @@ import {
   Monitor,
   Moon,
   Plus,
+  RefreshCw,
   Sun
 } from 'lucide-react'
-import type { AppSettings, DriveInfo, ThemeMode } from '../../../shared/types'
+import type { AppSettings, DriveInfo, ThemeMode, UpdateStatus } from '../../../shared/types'
 import { formatBytes } from '../lib/format'
 import { Modal } from './Modal'
 
@@ -57,6 +59,37 @@ export function SettingsPanel({
   const thresholdDrives = drives.filter(
     (drive) => !settings.hiddenDrives.includes(drive.letter.toUpperCase())
   )
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ state: 'idle' })
+  const [checking, setChecking] = useState(false)
+
+  useEffect(() => {
+    void window.trove.getUpdateStatus().then(setUpdateStatus)
+    return window.trove.onUpdateStatus(setUpdateStatus)
+  }, [])
+
+  const checkUpdates = async (): Promise<void> => {
+    setChecking(true)
+    try {
+      setUpdateStatus(await window.trove.checkForUpdates())
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  const updateText =
+    updateStatus.state === 'checking' || checking
+      ? '正在检查更新…'
+      : updateStatus.state === 'not-available'
+        ? `已是最新版本${updateStatus.version ? ` v${updateStatus.version}` : ''}`
+        : updateStatus.state === 'available'
+          ? `发现新版本${updateStatus.version ? ` v${updateStatus.version}` : ''}，关闭设置后可下载`
+          : updateStatus.state === 'downloading'
+            ? `正在下载更新 ${Math.round(updateStatus.percent ?? 0)}%`
+            : updateStatus.state === 'downloaded'
+              ? `新版本${updateStatus.version ? ` v${updateStatus.version}` : ''}已就绪，关闭设置后可重启更新`
+              : updateStatus.state === 'error'
+                ? updateStatus.message ?? '检查更新失败'
+                : '启动时会自动检查更新'
   return (
     <Modal
       title="设置"
@@ -300,6 +333,20 @@ export function SettingsPanel({
           >
             界面设计参考
             <ExternalLink size={12} strokeWidth={1.8} />
+          </button>
+        </div>
+        <div className="update-check-row">
+          <div className="update-check-copy">
+            <div className="update-check-title">自动更新</div>
+            <div className="update-check-state">{updateText}</div>
+          </div>
+          <button
+            className="btn"
+            onClick={() => void checkUpdates()}
+            disabled={checking || updateStatus.state === 'checking'}
+          >
+            <RefreshCw size={13} strokeWidth={1.9} className={checking ? 'spin' : ''} />
+            {checking ? '检查中…' : '检查更新'}
           </button>
         </div>
         <ul className="about-advantages">
