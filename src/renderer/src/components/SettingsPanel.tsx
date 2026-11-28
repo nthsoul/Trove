@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import {
-  Check,
   ExternalLink,
   Minus,
   Monitor,
@@ -316,6 +315,24 @@ export function SettingsPanel({
         </div>
       </section>
 
+      <section className="settings-section">
+        <div className="settings-label">更新</div>
+        <div className="update-check-row">
+          <div className="update-check-copy">
+            <div className="update-check-title">Trove 版本</div>
+            <div className="update-check-state">{updateText}</div>
+          </div>
+          <button
+            className="btn"
+            onClick={() => void checkUpdates()}
+            disabled={checking || updateStatus.state === 'checking'}
+          >
+            <RefreshCw size={13} strokeWidth={1.9} className={checking ? 'spin' : ''} />
+            {checking ? '检查中…' : '检查更新'}
+          </button>
+        </div>
+      </section>
+
       <section className="settings-section about-section">
         <div className="settings-label">关于</div>
         <div className="about-row">
@@ -335,79 +352,6 @@ export function SettingsPanel({
             <ExternalLink size={12} strokeWidth={1.8} />
           </button>
         </div>
-        <div className="update-check-row">
-          <div className="update-check-copy">
-            <div className="update-check-title">自动更新</div>
-            <div className="update-check-state">{updateText}</div>
-          </div>
-          <button
-            className="btn"
-            onClick={() => void checkUpdates()}
-            disabled={checking || updateStatus.state === 'checking'}
-          >
-            <RefreshCw size={13} strokeWidth={1.9} className={checking ? 'spin' : ''} />
-            {checking ? '检查中…' : '检查更新'}
-          </button>
-        </div>
-        <ul className="about-advantages">
-          <li>
-            <Check size={12} strokeWidth={2.2} />
-            <span>
-              <strong>磁盘空间不足主动预警</strong>
-              每个磁盘可单独设置阈值，默认 10 GB；传统文件浏览器不会提前提醒，往往等写满才发现。
-            </span>
-          </li>
-          <li>
-            <Check size={12} strokeWidth={2.2} />
-            <span>
-              <strong>占用分析一键刷新</strong>
-              启动后后台预扫描，打开分析先显示已有结果；需要时点刷新按钮重新读取。
-            </span>
-          </li>
-          <li>
-            <Check size={12} strokeWidth={2.2} />
-            <span>
-              <strong>搜索不用每次等遍历</strong>
-              启动后静默建立索引，当前目录和全盘都能快速查，不必每输入一次就重新扫磁盘。
-            </span>
-          </li>
-          <li>
-            <Check size={12} strokeWidth={2.2} />
-            <span>
-              <strong>单窗口多标签、双栏和固定标签</strong>
-              不用堆一桌资源管理器窗口；标签可固定，常用目录始终在手边。
-            </span>
-          </li>
-          <li>
-            <Check size={12} strokeWidth={2.2} />
-            <span>
-              <strong>文件操作更完整</strong>
-              撤销、冲突处理、跨盘复制、原地复制自动改名；比传统覆盖式操作更不容易丢文件。
-            </span>
-          </li>
-          <li>
-            <Check size={12} strokeWidth={2.2} />
-            <span>
-              <strong>终端和文件同屏</strong>
-              每个标签页有独立 PowerShell，不用再单独开一个终端窗口来回切换。
-            </span>
-          </li>
-          <li>
-            <Check size={12} strokeWidth={2.2} />
-            <span>
-              <strong>托盘常驻与开机自启</strong>
-              关闭主界面后继续在托盘运行，登录 Windows 时静默启动，不打断当前工作。
-            </span>
-          </li>
-          <li>
-            <Check size={12} strokeWidth={2.2} />
-            <span>
-              <strong>完全本地运行</strong>
-              不上传文件名、路径或内容；搜索索引和文件操作都只在本机完成。
-            </span>
-          </li>
-        </ul>
-        <div className="about-note">完全本地运行，不上传文件名、路径或任何内容。</div>
       </section>
     </Modal>
   )
