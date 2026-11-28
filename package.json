@@ -18,6 +18,7 @@
     "installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ship.ps1 -BuildOnly",
     "ship": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ship.ps1",
     "release": "npm run build && electron-builder --win nsis --publish always",
+    "publish": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-github.ps1",
     "e2e": "node scripts/e2e.mjs",
     "tabs": "node scripts/tabs-test.mjs",
     "features": "node scripts/features-test.mjs",
